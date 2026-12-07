@@ -1,0 +1,74 @@
+name: Build 3DS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkitarm:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Garantir citro2d e citro3d
+        run: |
+          set -e
+          if [ -n "$DEVKITPRO" ] && [ ! -f "$DEVKITPRO/libctru/lib/libcitro2d.a" ]; then
+            sudo dkp-pacman -S --noconfirm 3ds-citro2d 3ds-citro3d || dkp-pacman -S --noconfirm 3ds-citro2d 3ds-citro3d
+          fi
+          ls "$DEVKITPRO/libctru/lib/libcitro2d.a" "$DEVKITPRO/libctru/lib/libcitro3d.a" 2>/dev/null || echo "citro2d/citro3d nao encontrados em \$DEVKITPRO/libctru/lib - o make vai mostrar o erro"
+
+      - name: Build 3DSX e SMDH
+        run: make
+
+      - name: Instalar bannertool e makerom
+        run: |
+          set -e
+          curl -fL https://github.com/Epicpkmn11/bannertool/releases/download/v1.2.2/bannertool.zip -o /tmp/bannertool.zip
+          python3 -m zipfile -e /tmp/bannertool.zip /tmp/bannertool
+          cp /tmp/bannertool/linux-x86_64/bannertool /usr/local/bin/bannertool
+          chmod +x /usr/local/bin/bannertool
+          test -x /usr/local/bin/bannertool
+          rm -rf /tmp/Project_CTR
+          git clone --recursive https://github.com/3DSGuy/Project_CTR.git /tmp/Project_CTR
+          make -C /tmp/Project_CTR/makerom deps -j2
+          make -C /tmp/Project_CTR/makerom program -j2
+          cp /tmp/Project_CTR/makerom/bin/makerom /usr/local/bin/makerom
+          chmod +x /usr/local/bin/makerom
+          test -x /usr/local/bin/makerom
+          ls -l /usr/local/bin/bannertool /usr/local/bin/makerom
+
+      - name: Build CIA
+        run: |
+          set -e
+          ls -l
+          test -f PokedexReal.rsf
+          BANNER=$(find . -maxdepth 2 -name "banner.png" | head -n 1)
+          ICON=$(find . -maxdepth 2 -name "icon.png" | head -n 1)
+          test -n "$BANNER"
+          test -n "$ICON"
+          echo "BANNER=$BANNER ICON=$ICON"
+          mkdir -p build
+          python3 -c "import wave,struct; w=wave.open('build/silent.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(22050); w.writeframes(struct.pack('<h',0)*22050); w.close()"
+          bannertool makebanner -i "$BANNER" -a build/silent.wav -o build/banner.bnr
+          bannertool makesmdh -s "Pokedex 3DS edition" -l "Pokedex 3DS edition" -p "DarknessMetal7" -i "$ICON" -o build/icon.icn
+          test -f build/banner.bnr
+          test -f build/icon.icn
+          ELF=$(find . -maxdepth 3 -name "*.elf" | head -n 1)
+          test -n "$ELF"
+          test -f "$ELF"
+          echo "ELF=$ELF"
+          makerom -f cia -o Pokedex3DSEdition.cia -DAPP_ENCRYPTED=false -rsf PokedexReal.rsf -target t -exefslogo -elf "$ELF" -icon build/icon.icn -banner build/banner.bnr -major 1 -minor 0 -micro 0
+          ls -lh *.cia *.3dsx *.smdh
+
+      - name: Upload artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pokedex3DSEdition
+          path: |
+            *.3dsx
+            *.smdh
+            *.cia
