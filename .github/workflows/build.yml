@@ -21,6 +21,19 @@ jobs:
           fi
           ls "$DEVKITPRO/libctru/lib/libcitro2d.a" "$DEVKITPRO/libctru/lib/libcitro3d.a" 2>/dev/null || echo "citro2d/citro3d nao encontrados em \$DEVKITPRO/libctru/lib - o make vai mostrar o erro"
 
+      # Sprites embutidos (Guigo, 2026-12-07): os 1.025 PNGs nao vao
+      # soltos no repo (o upload web nao aguenta 1.025 arquivos) —
+      # vao num zip em tools/sprites.zip e sao extraidos aqui para
+      # romfs/sprites/ ANTES do make. Sem o zip, o app compila igual
+      # mas mostra o emblema do tipo (o sprite.c le romfs:/sprites).
+      - name: Extrair sprites embutidos p/ romfs
+        run: |
+          set -e
+          test -f tools/sprites.zip
+          unzip -o tools/sprites.zip -d romfs/
+          test "$(ls romfs/sprites | wc -l)" -eq 1025
+          ls romfs/sprites | head -3
+
       - name: Build 3DSX e SMDH
         run: make
 
@@ -57,6 +70,16 @@ jobs:
           bannertool makesmdh -s "Pokedex 3DS edition" -l "Pokedex 3DS edition" -p "DarknessMetal7" -i "$ICON" -o build/icon.icn
           test -f build/banner.bnr
           test -f build/icon.icn
+          # Sprites embutidos (romfs): o .cia TAMBEM precisa do romfs
+          # (o .3dsx ja o embute via --romfs no make). O makerom monta
+          # o RomFS sozinho a partir do diretorio romfs/ (RSF
+          # RomFs.RootPath em PokedexReal.rsf) — NAO passe -romfs com
+          # um binario pre-gerado: o mkromfs3ds escreve um RomFS "nu"
+          # sem o cabecalho IVFC e o makerom rejeita com "[ROMFS
+          # ERROR] Invalid RomFS Binary." (foi o run #17 do Pokemon
+          # Save Editor V2). O upstream PKSM gera o romfs.bin com
+          # `3dstool -ctf romfs` (que inclui o IVFC); aqui usamos o
+          # caminho do proprio makerom, sem ferramenta nova no CI.
           ELF=$(find . -maxdepth 3 -name "*.elf" | head -n 1)
           test -n "$ELF"
           test -f "$ELF"
