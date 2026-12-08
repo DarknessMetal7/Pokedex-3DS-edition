@@ -7,8 +7,10 @@
 set -e
 cd "$(dirname "$0")/.."
 echo "== sintaxe (gcc -fsyntax-only, stubs) =="
-for f in source/main.c source/pokedex.c source/guias.c source/formas.c; do
+for f in source/main.c source/pokedex.c source/guias.c source/formas.c source/sprite.c source/lodepng.c; do
     echo "--- $f"
     gcc -fsyntax-only -std=gnu11 -Wall -Wextra -I tools/stubs -I source "$f"
 done
+echo "== sprites embutidos (romfs) =="
+python3 tools/check_sprites.py
 echo "OK"

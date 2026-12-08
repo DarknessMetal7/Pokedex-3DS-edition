@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Verifica os sprites EMBUTIDOS da Pokedex 3DS edition.
+
+1. romfs/sprites/ tem exatamente os 1.025 PNGs 96x96 (0001.png-1025.png,
+   fonte PokeAPI — os mesmos do Pokemon Save Editor V2).
+2. tools/sprites.zip (o que sobe para o repo — o upload web nao aguenta
+   1.025 arquivos soltos) contem os mesmos 1.025 arquivos, com os
+   mesmos tamanhos; o workflow extrai o zip para romfs/ antes do make.
+3. O carregador (source/sprite.c) usa o padrao %04d.png e a ordem de
+   busca SD (sobrescrita opcional) -> romfs (embutido).
+4. O main.c monta o romfs (romfsInit/romfsExit), carrega so a pagina
+   atual da grade no cache (gradeSprites/carregarPaginaGrade) e nao
+   tem mais nenhum resto do .t3x/.count do SD.
+
+Uso: python3 tools/check_sprites.py
+"""
+import os
+import struct
+import sys
+import zipfile
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def falhar(msg):
+    print("FALHOU: %s" % msg)
+    sys.exit(1)
+
+
+def ler(rel):
+    with open(os.path.join(RAIZ, rel), "r", encoding="utf-8") as fh:
+        return fh.read()
+
+
+def dimensoes_png(path):
+    """Le as dimensoes do IHDR de um PNG (sem depender de PIL)."""
+    with open(path, "rb") as fh:
+        cab = fh.read(33)
+    if len(cab) < 33 or cab[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    if cab[12:16] != b"IHDR":
+        return None
+    w, h = struct.unpack(">II", cab[16:24])
+    return (w, h)
+
+
+def main():
+    pasta = os.path.join(RAIZ, "romfs", "sprites")
+    if not os.path.isdir(pasta):
+        falhar("romfs/sprites/ nao existe (extraia tools/sprites.zip para romfs/)")
+    arquivos = sorted(os.listdir(pasta))
+    esperados = ["%04d.png" % i for i in range(1, 1026)]
+    if arquivos != esperados:
+        faltando = [f for f in esperados if f not in arquivos]
+        sobrando = [f for f in arquivos if f not in esperados]
+        falhar("romfs/sprites/ != 0001.png-1025.png "
+               "(faltando %d, sobrando %d)" % (len(faltando), len(sobrando)))
+    total = 0
+    for nome in arquivos:
+        caminho = os.path.join(pasta, nome)
+        dim = dimensoes_png(caminho)
+        if dim != (96, 96):
+            falhar("%s nao e PNG 96x96 (dimensoes: %s)" % (nome, dim))
+        total += os.path.getsize(caminho)
+    print("OK: 1.025 PNGs 96x96 em romfs/sprites/ (%d bytes, %.2f MiB)"
+          % (total, total / 1048576.0))
+
+    # 2. O zip do repo (fonte do upload) tem os mesmos arquivos.
+    zippath = os.path.join(RAIZ, "tools", "sprites.zip")
+    if not os.path.isfile(zippath):
+        falhar("tools/sprites.zip nao existe")
+    with zipfile.ZipFile(zippath) as zf:
+        nomes_zip = sorted(zf.namelist())
+        if nomes_zip != ["sprites/" + f for f in esperados]:
+            falhar("tools/sprites.zip nao tem os 1.025 sprites/NNNN.png")
+        for nome in esperados:
+            info = zf.getinfo("sprites/" + nome)
+            tamanho = os.path.getsize(os.path.join(pasta, nome))
+            if info.file_size != tamanho:
+                falhar("sprites.zip: %s tem %d bytes, romfs tem %d"
+                       % (nome, info.file_size, tamanho))
+    print("OK: tools/sprites.zip com os 1.025 sprites (%d bytes, %.2f MiB)"
+          % (os.path.getsize(zippath), os.path.getsize(zippath) / 1048576.0))
+
+    # 3. Carregador: padrao %04d.png, SD (opcional) -> romfs (embutido).
+    sprite_c = ler("source/sprite.c")
+    if 'SPRITE_DIR "sdmc:/3ds/Pokedex3DS/sprites"' not in sprite_c:
+        falhar("sprite.c nao usa sdmc:/3ds/Pokedex3DS/sprites (sobrescrita SD)")
+    if 'SPRITE_ROMFS_DIR "romfs:/sprites"' not in sprite_c:
+        falhar("sprite.c nao usa romfs:/sprites (embutido)")
+    if "%04d.png" not in sprite_c:
+        falhar("sprite.c nao usa o padrao %04d.png")
+    print("OK: sprite.c usa %04d.png; SD (opcional) -> romfs (embutido)")
+
+    # 4. main.c: romfs montado, cache so da pagina atual, sem .t3x.
+    main_c = ler("source/main.c")
+    for trecho in ("romfsInit()", "romfsExit()", "carregarPaginaGrade()",
+                   "spriteDaGrade(", "gradeSprites[", "sprite_carregar("):
+        if trecho not in main_c:
+            falhar("main.c sem %s" % trecho)
+    for resto in ("pokeSheet", "sprites.t3x", "sprites.count",
+                  "C2D_SpriteSheetLoad("):
+        if resto in main_c:
+            falhar("main.c ainda tem resto do SD .t3x: %s" % resto)
+    if "GRADE_MAX_SPRITES 15" not in main_c:
+        falhar("main.c sem GRADE_MAX_SPRITES 15 (= GRID_PER_PAGE 5x3)")
+    print("OK: main.c monta o romfs, cache so da pagina atual (15 sprites), "
+          "sem resto do .t3x/.count")
+
+    print("Tudo certo.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
