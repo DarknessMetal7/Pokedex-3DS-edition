@@ -19,6 +19,15 @@ TARGET := Pokedex3DSEdition
 BUILD := build
 SOURCES := source
 DATA := data
+# Sprites EMBUTIDOS (Guigo, 2026-12-07): os 1.025 PNGs vao em romfs:/sprites/
+# (ver source/sprite.c). O diretorio romfs/ e empacotado no .3dsx pelo
+# 3dsxtool (--romfs, abaixo) e no .cia pelo proprio makerom, que o monta
+# a partir do diretorio (RSF RomFs.RootPath em PokedexReal.rsf — ver o
+# comentario la: NUNCA alimentar o makerom com romfs.bin do mkromfs3ds).
+# Os PNGs sao extraidos de tools/sprites.zip para romfs/sprites/ pelo
+# workflow do Actions ANTES do make — sem eles o app compila igual,
+# mas mostra o emblema do tipo (o sprite.c le romfs:/sprites).
+ROMFS := romfs
 GRAPHICS := gfx
 GFXBUILD := $(BUILD)
 INCLUDES := include
@@ -88,6 +97,14 @@ endif
 
 ifeq ($(strip $(NO_SMDH)),)
 export _3DSXFLAGS += --smdh=$(CURDIR)/$(TARGET).smdh
+endif
+
+# Sprites embutidos (romfs): mesmo padrao do Makefile do PKSM e do
+# Pokemon Save Editor V2 — empacota o diretorio romfs/ dentro do
+# .3dsx. Sem isto, romfsInit() no app nao encontra romfs:/sprites/
+# e a grade mostra so o emblema do tipo.
+ifneq ($(strip $(ROMFS)),)
+export _3DSXFLAGS += --romfs=$(CURDIR)/$(ROMFS)
 endif
 
 .PHONY: all clean

@@ -66,24 +66,30 @@ renderizar acentos).
 
 ## Sprites dos Pokémon
 
-Os 1025 sprites **não cabem** na memória do 3DS de uma vez —
-por isso o app carrega os sprites **sob demanda do cartão SD**,
-do mesmo jeito que o PKSM faz com os assets dele:
+Os 1025 sprites vão **embutidos no app** (`.cia`/`.3dsx`), em
+`romfs:/sprites/%04d.png` (PNGs 96x96, fonte PokeAPI — os mesmos do
+Pokémon Save Editor V2). **Não precisa de nenhum arquivo no SD**:
+é só instalar e usar, offline.
 
-1. Gere o arquivo `sprites.t3x` com o `tex3ds` a partir dos
-   sprites oficiais (os mesmos que o PKSM distribui), **na ordem
-   da Pokédex Nacional** (o sprite do nº 1 é o índice 0, o nº 2
-   é o índice 1, e assim por diante):
-   `tex3ds -i sprites.t3s -o sprites.t3x`
-   (o `.t3s` lista os PNGs dos sprites em ordem).
-2. Gere o arquivo `sprites.count` com a quantidade de sprites
-   do `.t3x` (um número em texto, ex.: `1025`).
-3. Copie os dois arquivos para `sdmc:/3ds/Pokedex3DS/` no
-   cartão SD (`sprites.t3x` e `sprites.count`).
+Os 1025 sprites **não cabem** na memória do 3DS de uma vez (só
+6 MB de VRAM) — por isso o app carrega **sob demanda só os 15 da
+página da grade exibida** e libera ao trocar de página (ver
+`source/sprite.c` e o cache em `source/main.c`).
 
-Sem esse arquivo, o app funciona normalmente **offline**: cada
-célula da grade e cada guia mostra o emblema do tipo (bola
-colorida) no lugar do sprite.
+**Sobrescrita opcional no SD:** se você quiser um sprite
+personalizado, coloque o PNG dele em
+`sdmc:/3ds/Pokedex3DS/sprites/%04d.png` (ex.: `0001.png` =
+Bulbasaur) — o arquivo do SD ganha do embutido. Sem o arquivo
+no SD, o app usa o sprite embutido; sem sprite em nenhum lugar,
+cada célula da grade mostra o emblema do tipo (bola colorida)
+no lugar do sprite.
+
+Os 1025 PNGs **não vão soltos no repo** (o upload web não aguenta
+1025 arquivos): vão num zip em `tools/sprites.zip` e o workflow
+do GitHub Actions extrai o zip para `romfs/sprites/` antes do
+`make` (passo "Extrair sprites embutidos p/ romfs"). Para conferir
+localmente: `python3 tools/check_sprites.py` (também roda no
+`sh tools/check_sintaxe.sh`).
 
 ## Instalação
 

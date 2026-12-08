@@ -8,3 +8,7 @@ build/
 *.bnr
 *.icn
 *.t3x
+# Sprites embutidos extraidos de tools/sprites.zip para o romfs
+# (gerados no build; a origem e o zip — ver tools/check_sprites.py
+# e .github/workflows/build.yml, "Extrair sprites embutidos p/ romfs")
+romfs/sprites/
