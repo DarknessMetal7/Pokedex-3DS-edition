@@ -9,6 +9,7 @@
 #include "sprites_t3x.h" /* Gerada pelo bin2o no build (ver Tomodachi V4.3:
  * incluir a header gerada; NUNCA declarar extern sprites_t3x_size). */
 #include "data.h"
+#include "sprite.h" /* sprites embutidos no romfs (source/sprite.c) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -93,8 +94,6 @@ static C2D_SpriteSheet sheet = NULL;        /* fundos top/bottom embutidos */
 static C2D_Image imgTop;
 static C2D_Image imgBot;
 static int bgOk = 0;
-static C2D_SpriteSheet pokeSheet = NULL;    /* sprites do SD (opcional) */
-static size_t pokeSheetCount = 0;
 static C2D_TextBuf textBuf = NULL;
 
 #define UI_MAX_LINES 96
@@ -131,32 +130,58 @@ static void drawTextLine(const char *text, float x, float y, u32 color) {
     C2D_DrawText(&t, C2D_WithColor, x, y, 0.5f, 0.5f, 0.5f, color);
 }
 
-/* --- Sprites ---
- * 1025 sprites NAO cabem na VRAM do 3DS (6 MB) nem no .cia de forma
- * pratica — por isso os sprites sao carregados SOB DEMANDA do SD,
- * como o PKSM faz com os assets dele: o usuario coloca o arquivo
- * sdmc:/3ds/Pokedex3DS/sprites.t3x (gerado com tex3ds a partir dos
- * sprites oficiais, na ordem da Dex: indice dex-1) e o app mostra o
- * sprite de cada Pokemon. A quantidade de sprites vem do arquivo
- * sdmc:/3ds/Pokedex3DS/sprites.count (um numero em texto, gerado
- * junto com o .t3x) — sem ele, os sprites ficam desligados.
- * Sem os arquivos, cada celula mostra o emblema do tipo (bola
- * colorida) + o numero — o app funciona igual offline, so sem as
- * imagens dos Pokemon. Ver README.md. */
-static int spriteExiste(u16 dex) {
-    return (pokeSheet != NULL) && (dex >= 1) && ((size_t)(dex - 1) < pokeSheetCount);
+/* --- Sprites EMBUTIDOS (romfs) ---
+ * Os 1025 sprites vao EMBUTIDOS no .cia/.3dsx (romfs:/sprites/%04d.png,
+ * 96x96, fonte PokeAPI — ver source/sprite.c e tools/sprites.zip) e o
+ * app carrega sob demanda so os 15 da pagina da grade exibida: os
+ * 1025 sprites NAO cabem na VRAM do 3DS (6 MB) de uma vez. O SD
+ * continua como sobrescrita OPCIONAL (sdmc:/3ds/Pokedex3DS/sprites/
+ * %04d.png ganha do embutido) — mas o app funciona com ZERO arquivos
+ * no SD. Sem sprite em nenhum lugar, cada celula mostra o emblema do
+ * tipo (bola colorida) + o numero. Ver README.md.
+ * Cache da pagina: GRADE_MAX_SPRITES = GRID_PER_PAGE (5x3), definido
+ * abaixo como (GRID_COLS * GRID_ROWS) — se um dia mudar, mude os dois. */
+#define GRADE_MAX_SPRITES 15
+static Sprite gradeSprites[GRADE_MAX_SPRITES];
+static int gradeSpritesPagina = -1; /* pagina carregada no cache (-1 = nenhuma) */
+static int romfsOk = 0;
+
+/* Carrega (se preciso) os sprites da pagina atual da grade no cache.
+ * Chamada por drawGrade() antes de desenhar as celulas. */
+static void carregarPaginaGrade(void) {
+    int base, i;
+    if (gradeSpritesPagina == gridPage) { return; }
+    for (i = 0; i < GRADE_MAX_SPRITES; i++) { sprite_liberar(&gradeSprites[i]); }
+    base = gridPage * GRADE_MAX_SPRITES;
+    for (i = 0; i < GRADE_MAX_SPRITES; i++) {
+        int idx = base + i;
+        if (idx >= (int)POKEDEX_COUNT) { break; }
+        sprite_carregar(POKEDEX[idx].dex, &gradeSprites[i]);
+    }
+    gradeSpritesPagina = gridPage;
 }
+
+/* Sprite em cache para `dex` (NULL se fora da pagina atual ou sem
+ * sprite). So vale dentro da grade — fora dela o cache nao e usado. */
+static const Sprite *spriteDaGrade(u16 dex) {
+    int idx;
+    if (gradeSpritesPagina != gridPage) { return NULL; }
+    idx = (int)dex - 1 - (gridPage * GRADE_MAX_SPRITES);
+    if (idx < 0 || idx >= GRADE_MAX_SPRITES) { return NULL; }
+    if (gradeSprites[idx].ok == 0) { return NULL; }
+    return &gradeSprites[idx];
+}
+
 static void drawSpriteOuEmblema(u16 dex, u8 tipo, float cx, float cy, float raio) {
-    if (spriteExiste(dex)) {
-        C2D_Image img = C2D_SpriteSheetGetImage(pokeSheet, (size_t)(dex - 1));
-        if (img.subtex != NULL) {
-            float w = (float)img.subtex->width;
-            float h = (float)img.subtex->height;
-            float s = (raio * 2.0f) / ((w > h) ? w : h);
-            if (s < 0.05f) { s = 0.05f; }
-            C2D_DrawImageAt(img, cx - (w * s) / 2.0f, cy - (h * s) / 2.0f, 0.6f, NULL, s, s);
-            return;
-        }
+    const Sprite *sp = spriteDaGrade(dex);
+    if (sp != NULL && sp->img.subtex != NULL) {
+        C2D_Image img = sp->img;
+        float w = (float)img.subtex->width;
+        float h = (float)img.subtex->height;
+        float s = (raio * 2.0f) / ((w > h) ? w : h);
+        if (s < 0.05f) { s = 0.05f; }
+        C2D_DrawImageAt(img, cx - (w * s) / 2.0f, cy - (h * s) / 2.0f, 0.6f, NULL, s, s);
+        return;
     }
     /* Emblema: bola na cor do tipo + centro branco (lembra Poke Ball). */
     u32 cor = tipoCor(tipo);
@@ -362,6 +387,7 @@ static void drawGrade(void) {
     /* Celulas 5x3 na tela de cima, abaixo das 2 linhas de cabecalho. */
     const float x0 = 8.0f, y0 = 92.0f, cw = 78.0f, ch = 48.0f;
     int base = gridPage * GRID_PER_PAGE;
+    carregarPaginaGrade(); /* sprites da pagina atual no cache (romfs/SD) */
     for (int i = 0; i < GRID_PER_PAGE; i++) {
         int idx = base + i;
         if (idx >= (int)POKEDEX_COUNT) { break; }
@@ -476,24 +502,17 @@ int main(int argc, char **argv) {
         imgBot = C2D_SpriteSheetGetImage(sheet, 1);
         bgOk = 1;
     }
-    /* Sprites dos Pokemon (opcional, no SD — ver README). A contagem
-     * vem do arquivo .count: sem ele, os sprites ficam desligados
-     * (o app usa os emblemas de tipo). */
-    pokeSheet = C2D_SpriteSheetLoad("sdmc:/3ds/Pokedex3DS/sprites.t3x");
-    if (pokeSheet != NULL) {
-        FILE *fc = fopen("sdmc:/3ds/Pokedex3DS/sprites.count", "r");
-        if (fc != NULL) {
-            unsigned long n = 0;
-            if (fscanf(fc, "%lu", &n) == 1) { pokeSheetCount = (size_t)n; }
-            fclose(fc);
-        }
-        if (pokeSheetCount == 0) {
-            C2D_SpriteSheetFree(pokeSheet);
-            pokeSheet = NULL;
-        }
-    }
+    /* Monta o romfs embutido (.3dsx/.cia): os sprites vao em
+     * romfs:/sprites/ (ver source/sprite.c). Sem romfs, so a
+     * sobrescrita opcional do SD funciona — o resto usa o emblema
+     * do tipo. */
+    romfsOk = (romfsInit() == 0);
     msgColor = COL_GREEN;
-    setMsg("Pokedex pronta. Escolha um Pokemon.", COL_GREEN);
+    if (romfsOk == 0) {
+        setMsg("AVISO: romfs nao montado! Sprites vao usar o emblema.", COL_RED);
+    } else {
+        setMsg("Pokedex pronta. Escolha um Pokemon.", COL_GREEN);
+    }
     drawUI();
     u32 lastHeld = 0;
     int holdFrames = 0;
@@ -573,9 +592,10 @@ int main(int argc, char **argv) {
         if ((acted != 0) || (needRedraw != 0)) { drawUI(); needRedraw = 0; }
         gspWaitForVBlank();
     }
-    if (pokeSheet != NULL) { C2D_SpriteSheetFree(pokeSheet); }
+    for (int i = 0; i < GRADE_MAX_SPRITES; i++) { sprite_liberar(&gradeSprites[i]); }
     if (sheet != NULL) { C2D_SpriteSheetFree(sheet); }
     if (textBuf != NULL) { C2D_TextBufDelete(textBuf); }
+    romfsExit();
     C2D_Fini();
     C3D_Fini();
     gfxExit(); return 0;
