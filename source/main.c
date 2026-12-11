@@ -33,8 +33,9 @@
  *    mostra a lista filtrada/ordenada.
  * Cores preto+roxo (Umbreon). Texto em ASCII (sem acentos): a fonte
  * padrao do 3DS pode nao renderizar acentos. Este app NAO edita
- * saves: ele so consulta. Especies/formas de Gen 8/9 aparecem com
- * o selo de texto VITRINE (so para ver).
+ * saves: ele so consulta. Especies/formas de Gen 8/9 aparecem
+ * iguais as demais, so com contorno vermelho no quadro (sinal de
+ * que nao pertencem aos jogos de 3DS; sem nenhum texto marcando).
  *
  * Botoes (convencoes do PKSM):
  *  D-pad/Circle Pad: cursor | A: abrir pagina | B: voltar (na
@@ -385,13 +386,12 @@ static void pilulasTiposCentro(float cx, float y, u8 tipo1, u8 tipo2) {
     x += pilulaTipo(x, y, tipo1) + 5.0f;
     if (tipo2 != T_NENHUM) pilulaTipo(x, y, tipo2);
 }
-/* Selo de texto VITRINE (alem da cor): especie/forma de jogo
- * posterior aos de 3DS, so para ver. Devolve a largura. */
-static float seloVitrine(float x, float y) {
-    float w = larguraTexto("VITRINE", 0.40f) + 12.0f;
-    C2D_DrawRectSolid(x, y, 0.45f, w, 15.0f, COL_RED);
-    desenharTextoCentro("VITRINE", x + w / 2.0f, y + 1.0f, 0.40f, COL_WHITE);
-    return w;
+/* Contorno vermelho do quadro: especie/forma de jogo posterior
+ * aos de 3DS. Sem texto nenhum — o Pokemon aparece igual aos
+ * demais, so o quadro ganha o contorno vermelho (pedido do Guigo:
+ * "vitrine" era so o modo de falar dele). */
+static void contornoIncompativel(float x, float y, float w, float h) {
+    moldura(x, y, w, h, COL_RED, 2.0f);
 }
 static void cabecalho(float largura, const char *titulo, const char *sub) {
     C2D_DrawRectSolid(0.0f, 0.0f, 0.15f, largura, 34.0f, C2D_Color32(13, 8, 31, 245));
@@ -557,7 +557,7 @@ static void desenharListaTopo(void) {
     painel(10.0f, 44.0f, 140.0f, 164.0f, COL_PANEL, COL_PURPLE);
     C2D_DrawCircleSolid(80.0f, 99.0f, 0.25f, 45.0f, C2D_Color32(42, 25, 82, 255));
     desenharSprite(&spriteGrande, v.tipo1, 80.0f, 99.0f, 88.0f);
-    if (v.vitrine) seloVitrine(140.0f - larguraTexto("VITRINE", 0.40f) - 16.0f, 48.0f);
+    if (v.vitrine) contornoIncompativel(10.0f, 44.0f, 140.0f, 164.0f);
     snprintf(buf, sizeof(buf), "#%04d", (int)selDex());
     desenharTextoCentro(buf, 80.0f, 148.0f, 0.48f, COL_CYAN);
     desenharTextoCentroFit(v.nome, 80.0f, 163.0f, 132.0f, 0.66f, COL_WHITE);
@@ -586,9 +586,16 @@ static void desenharListaTopo(void) {
             float x = 175.0f + (float)(i % 2) * 104.0f;
             float y = 126.0f + (float)(i / 2) * 28.0f;
             char rot[40];
-            if (i == 0) snprintf(rot, sizeof(rot), "Normal");
-            else rotuloFormaCurto(selDex(), &POKE_FORMAS[idx[i - 1]], rot, (int)sizeof(rot));
+            int incompativel;
+            if (i == 0) {
+                snprintf(rot, sizeof(rot), "Normal");
+                incompativel = poke_eh_vitrine(selDex());
+            } else {
+                rotuloFormaCurto(selDex(), &POKE_FORMAS[idx[i - 1]], rot, (int)sizeof(rot));
+                incompativel = forma_eh_vitrine(&POKE_FORMAS[idx[i - 1]]);
+            }
             botao(x, y, 96.0f, 24.0f, rot, formaIdx == i);
+            if (incompativel) contornoIncompativel(x - 1.0f, y - 1.0f, 98.0f, 26.0f);
         }
         if (n + 1 > 4) {
             snprintf(buf, sizeof(buf), "+%d formas na pagina (aba Formas)", n + 1 - 4);
@@ -633,15 +640,23 @@ static void desenharListaBaixo(void) {
                               31.0f, 10.0f, C2D_Color32(7, 5, 18, 200));
             snprintf(buf, sizeof(buf), "%03d", (int)p->dex);
             desenharTextoCentro(buf, x + 17.5f, y + GRADE_CELL_H - 11.0f, 0.36f, COL_GRAY);
-            if (poke_eh_vitrine(p->dex)) {
-                C2D_DrawRectSolid(x + GRADE_CELL_W - 12.0f, y + 2.0f, 0.65f,
-                                  10.0f, 10.0f, COL_RED);
-                desenharTextoCentro("V", x + GRADE_CELL_W - 7.0f, y + 2.0f, 0.36f, COL_WHITE);
-            }
-            if (pos == selPos) {
-                moldura(x - 2.0f, y - 2.0f, GRADE_CELL_W + 4.0f, GRADE_CELL_H + 4.0f,
-                        COL_CYAN, 3.0f);
-                moldura(x, y, GRADE_CELL_W, GRADE_CELL_H, COL_YELLOW, 1.0f);
+            if (pos == selPos && poke_eh_vitrine(p->dex)) {
+                /* Incompativel selecionado: vermelho por fora,
+                 * selecao ciano/amarela por dentro. */
+                contornoIncompativel(x - 2.0f, y - 2.0f,
+                                     GRADE_CELL_W + 4.0f, GRADE_CELL_H + 4.0f);
+                moldura(x, y, GRADE_CELL_W, GRADE_CELL_H, COL_CYAN, 2.0f);
+                moldura(x + 2.0f, y + 2.0f, GRADE_CELL_W - 4.0f,
+                        GRADE_CELL_H - 4.0f, COL_YELLOW, 1.0f);
+            } else {
+                if (poke_eh_vitrine(p->dex)) {
+                    contornoIncompativel(x, y, GRADE_CELL_W, GRADE_CELL_H);
+                }
+                if (pos == selPos) {
+                    moldura(x - 2.0f, y - 2.0f, GRADE_CELL_W + 4.0f,
+                            GRADE_CELL_H + 4.0f, COL_CYAN, 3.0f);
+                    moldura(x, y, GRADE_CELL_W, GRADE_CELL_H, COL_YELLOW, 1.0f);
+                }
             }
         }
     }
@@ -663,7 +678,7 @@ static void desenharPaginaTopo(void) {
     painel(10.0f, 44.0f, 132.0f, 164.0f, COL_PANEL, COL_PURPLE);
     C2D_DrawCircleSolid(76.0f, 101.0f, 0.25f, 49.0f, C2D_Color32(43, 26, 84, 255));
     desenharSprite(&spriteGrande, v.tipo1, 76.0f, 101.0f, 92.0f);
-    if (v.vitrine) seloVitrine(136.0f - larguraTexto("VITRINE", 0.40f) - 12.0f, 48.0f);
+    if (v.vitrine) contornoIncompativel(10.0f, 44.0f, 132.0f, 164.0f);
     if (formaIdx == 0) snprintf(buf, sizeof(buf), "Forma: Normal");
     else {
         int idx[MAX_FORMAS_DEX];
@@ -829,9 +844,6 @@ static void construirLinhasAba(void) {
                  (v.tipo2 != T_NENHUM) ? TIPO_NOMES[v.tipo2] : "",
                  vistaTotal(&v));
         addLinhaWrap(COL_WHITE, buf, 42);
-        if (v.vitrine) {
-            addLinhaAba(COL_RED, "VITRINE: de jogo posterior aos de 3DS, so pra ver.");
-        }
         addLinhaAba(COL_CYAN, "Evolucao / origem");
         if (v.evol[0] != '\0') addLinhaWrap(COL_WHITE, v.evol, 42);
         else addLinhaAba(COL_GRAY, "(sem registro na base)");
@@ -873,17 +885,24 @@ static void desenharPaginaBaixo(void) {
             float y = FORMA_ROW_Y0 + (float)r * FORMA_ROW_H;
             char rot[64];
             if (i >= total) break;
+            int incompativel;
             if (i == 0) {
-                snprintf(rot, sizeof(rot), "Normal%s",
-                         poke_eh_vitrine(selDex()) ? "  [VITRINE]" : "");
+                snprintf(rot, sizeof(rot), "Normal");
+                incompativel = poke_eh_vitrine(selDex());
             } else {
                 const PokeForma *f = &POKE_FORMAS[idx[i - 1]];
-                snprintf(rot, sizeof(rot), "%s (Gen %d)%s", f->nome, (int)f->gen,
-                         forma_eh_vitrine(f) ? "  [VITRINE]" : "");
+                snprintf(rot, sizeof(rot), "%s (Gen %d)", f->nome, (int)f->gen);
+                incompativel = forma_eh_vitrine(f);
             }
             if (i == formaIdx) {
                 C2D_DrawRectSolid(16.0f, y, 0.3f, 288.0f, 20.0f, COL_PANEL2);
+                if (incompativel) {
+                    /* Vermelho por fora, selecao ciano por dentro. */
+                    contornoIncompativel(14.0f, y - 1.0f, 292.0f, 22.0f);
+                }
                 moldura(16.0f, y, 288.0f, 20.0f, COL_CYAN, 1.0f);
+            } else if (incompativel) {
+                contornoIncompativel(16.0f, y, 288.0f, 20.0f);
             }
             desenharTextoFitEsq(rot, 24.0f, y + 3.0f, 272.0f, 0.48f,
                                 (i == formaIdx) ? COL_YELLOW : COL_WHITE);
@@ -947,8 +966,7 @@ static void desenharBuscaTopo(void) {
     for (int i = 0; i < 6 && i < listaCount; i++) {
         const PokeInfo *p = pokedex_por_numero(lista[i]);
         if (p == NULL) continue;
-        snprintf(buf, sizeof(buf), "#%04d  %s%s", (int)p->dex, p->nome,
-                 poke_eh_vitrine(p->dex) ? "  [VITRINE]" : "");
+        snprintf(buf, sizeof(buf), "#%04d  %s", (int)p->dex, p->nome);
         desenharTexto(buf, 24.0f, 110.0f + (float)i * 16.0f, 0.5f,
                       (i == 0) ? COL_WHITE : COL_GRAY);
     }
@@ -1050,8 +1068,8 @@ static void desenharFiltroTopo(void) {
     for (int i = 0; i < 5 && i < listaCount; i++) {
         const PokeInfo *p = pokedex_por_numero(lista[i]);
         if (p == NULL) continue;
-        snprintf(buf, sizeof(buf), "#%04d  %s  (Total %d)%s", (int)p->dex, p->nome,
-                 (int)poke_total(p), poke_eh_vitrine(p->dex) ? "  [VITRINE]" : "");
+        snprintf(buf, sizeof(buf), "#%04d  %s  (Total %d)", (int)p->dex, p->nome,
+                 (int)poke_total(p));
         desenharTexto(buf, 24.0f, 116.0f + (float)i * 17.0f, 0.5f, COL_GRAY);
     }
     if (listaCount == 0) {
@@ -1146,7 +1164,7 @@ static void desenharGeracaoTopo(void) {
                       60.0f + (float)(g % 5) * 24.0f, 0.5f,
                       (filtroGen == g + 1) ? COL_YELLOW : COL_WHITE);
     }
-    desenharTexto("Gen 8/9: selo VITRINE (so pra ver).", 24.0f, 188.0f, 0.46f, COL_GRAY);
+    desenharTexto("Gen 8/9: quadro com contorno vermelho.", 24.0f, 188.0f, 0.46f, COL_GRAY);
     rodape(400.0f, "D-pad + A ou toque   B: voltar", COL_GRAY);
 }
 static void desenharGeracaoBaixo(void) {
@@ -1196,8 +1214,8 @@ static void desenharAjuda(int telaBaixo) {
         "B: voltar / cancelar",
         "START: menu (na lista/pagina)",
         "SELECT segurado: esta ajuda",
-        "VITRINE = jogo posterior ao 3DS",
-        "So para ver, sem injetar nada",
+        "Quadro vermelho: Pokemon de",
+        "jogo posterior aos de 3DS",
     };
     const char **linhas = (modo == M_LISTA) ? linhasLista
                           : (modo == M_PAGINA) ? linhasPagina : linhasGeral;
