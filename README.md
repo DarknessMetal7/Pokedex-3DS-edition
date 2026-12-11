@@ -36,14 +36,16 @@ Pokémon Save Editor e Pokémon Comparator).
 - **Só consulta**: este app **NÃO edita saves** nem injeta nada.
   Ele só mostra informações.
 
-## Regra de vitrine
+## Contorno vermelho (jogos posteriores ao 3DS)
 
 Pokémon e formas de **jogos posteriores aos de 3DS** (Gen 8 e Gen 9)
-aparecem normalmente para consulta, marcados como
-**"[SO VITRINE]"** — dá para ver tudo sobre eles, mas eles não
-existem nos jogos de 3DS. A mesma regra vale para itens, natures,
-formas e habilidades mostrados nas informações: o que é de jogo
-posterior e não existe nos jogos de 3DS fica só de vitrine.
+aparecem iguais aos demais para consulta — sprite colorido, nome e
+número — só com um **contorno vermelho no quadro** (na grade, no
+quadro do sprite e na linha da forma), sem nenhum texto marcando.
+O contorno significa que eles não pertencem aos jogos de 3DS: dá
+para ver tudo sobre eles, mas não dá para injetar num save desses
+jogos. A mesma regra vale para itens, natures, formas e
+habilidades mostrados nas informações.
 
 ## Controles
 
@@ -145,7 +147,7 @@ com nenhum dos dois).
 - Serebii e bases de dados dos jogos como apoio (marcado quando
   usado)
 
-Uma amostra de 10 espécies (5 de jogos de 3DS + 5 de vitrine)
+Uma amostra de 10 espécies (5 de jogos de 3DS + 5 de jogos posteriores)
 foi conferida contra as fontes oficiais antes da entrega. Se
 você achar algum dado errado, avise: as tabelas são corrigíveis
 numa próxima versão.
@@ -169,7 +171,7 @@ citro2d/citro3d instalados e rodar `make` na raiz do projeto.
 | `tools/check_sintaxe.sh` / `tools/check_sprites.py` | Checagens locais (sintaxe com stubs + sprites embutidos) |
 | `tools/stubs/` | Stubs mínimos de libctru/citro2d só para a checagem de sintaxe no PC |
 | `mockups/` | Mockups aprovados da reconstrução (Opção A estilo PKSM) |
-| `source/data.h` | Structs e regras (tipos, vitrine, sets) |
+| `source/data.h` | Structs e regras (tipos, contorno vermelho, sets) |
 | `source/pokedex.c` | Tabela das 1025 espécies + efetividade |
 | `source/guias.c` | Evoluções + sets de cada espécie |
 | `source/formas.c` | Tabela das formas + sets |
