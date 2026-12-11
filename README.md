@@ -17,9 +17,22 @@ Pokémon Save Editor e Pokémon Comparator).
   golpes principais e as **melhores combinações para competitivo**:
   item recomendado, habilidade ideal, nature ideal e os 4 golpes —
   para **singles** e para **duplas (VGC)**.
-- **Lista ou grade**: aperte Y (ou SELECT) para alternar entre a
-  visualização em lista (nome + número + tipos) e em grade
-  (células com o sprite/emblema de cada Pokémon).
+- **Grade estilo PKSM (Opção A)**: na tela de baixo, grade de
+  toque 6×5 (30 Pokémon por página) só com sprite grande + número;
+  na tela de cima, o selecionado em destaque (sprite grande, nome,
+  tipos, habilidades e formas disponíveis). Primeiro toque
+  seleciona, segundo toque no mesmo Pokémon abre a página.
+- **Página do Pokémon**: sprite grande, forma atual, tipos,
+  habilidades e status base com barras + total na tela de cima;
+  abas de toque **Formas / Golpes / Itens / Mais** na tela de
+  baixo ("Mais" traz características, evolução, os sets e
+  Mega/Gigantamax/Dynamax registrados na base). Formas são
+  trocáveis (X, D-pad ou toque); como só há sprite da espécie
+  base, a tela avisa "(sprite da especie base)".
+- **Busca, filtro e ordenação de verdade**: busca por nome ou
+  número (teclado de toque), filtro por geração e por tipo e
+  ordenação por Dex, nome ou total — a grade mostra a lista
+  filtrada/ordenada.
 - **Só consulta**: este app **NÃO edita saves** nem injeta nada.
   Ele só mostra informações.
 
@@ -34,18 +47,24 @@ posterior e não existe nos jogos de 3DS fica só de vitrine.
 
 ## Controles
 
+Convenções do PKSM:
+
 | Tecla | Ação |
 |---|---|
-| D-pad Cima/Baixo | Navegar (na grade: pula uma linha) |
-| D-pad Esquerda/Direita | Navegar (avança ou volta 1) |
-| L / R | Pular para a geração anterior / seguinte |
-| A | Abrir o guia do Pokémon selecionado |
-| B | Voltar (na lista/grade: pergunta se quer sair; B de novo sai) |
-| Y ou SELECT | Alternar lista / grade |
-| X (no guia) | Trocar de forma do Pokémon |
-| START | Minimizar para o menu HOME sem fechar o app |
+| D-pad / Circle Pad | Mover o cursor na grade (segurar repete) |
+| A | Abrir a página do Pokémon (na página: próxima aba) |
+| B | Voltar para a mesma célula (na lista: pergunta se quer sair; B de novo sai) |
+| L / R | Lista: pular de geração · Página: trocar de aba |
+| X | Trocar de forma (resumo e página) |
+| Y | Buscar (teclado de toque; X apaga, START confirma, B cancela) |
+| START | Menu: buscar, filtrar, ordenar, ir para geração, limpar, ajuda |
+| SELECT (segurado) | Ajuda de botões da tela atual |
+| Toque | Grade (1º seleciona, 2º abre), botões Buscar/Filtrar/Geração/Ajuda, abas e formas |
 
-No guia, Cima/Baixo rola o painel de combinações na tela de baixo.
+Na página, D-pad Cima/Baixo rola o conteúdo da aba (na aba Formas,
+troca a forma) e Esquerda/Direita troca a forma. Filtrar/ordenar:
+botão **Filtrar** ou menu START (geração, tipo, ordem Dex/nome/
+total); **Geração** filtra a geração escolhida.
 
 ## Sets competitivos: leia com atenção
 
@@ -71,10 +90,22 @@ Os 1025 sprites vão **embutidos no app** (`.cia`/`.3dsx`), em
 Pokémon Save Editor V2). **Não precisa de nenhum arquivo no SD**:
 é só instalar e usar, offline.
 
-Os 1025 sprites **não cabem** na memória do 3DS de uma vez (só
-6 MB de VRAM) — por isso o app carrega **sob demanda só os 15 da
-página da grade exibida** e libera ao trocar de página (ver
-`source/sprite.c` e o cache em `source/main.c`).
+Os 1025 sprites **não cabem** na memória do 3DS de uma vez — por
+isso o app carrega **sob demanda só a página atual da grade 6×5
+(30 sprites) + o sprite grande do selecionado**, e libera ao
+trocar de página/filtro (ver `source/sprite.c` e o cache em
+`source/main.c`). Os sprites da grade são **pré-reduzidos para
+48×48** (média de área) antes de subir para a GPU: textura 64×64
+(16 KB) por célula, ~480 KB a página inteira, em vez de ~1,9 MB
+se fossem 30 texturas 128×128 — seguro no Old 3DS. O sprite
+grande continua 96×96 (textura 128×128, 64 KB, um só por vez).
+A minificação final usa `GPU_LINEAR` (sem serrilhado).
+
+> **Correção das cores:** na versão anterior os sprites saíam
+> cinza/desbotados no 3DS real. Causa: o lodepng entrega os pixels
+> em R,G,B,A, mas o formato `GPU_RGBA8` do 3DS espera A,B,G,R —
+> copiar direto trocava os canais. A correção inverte os bytes de
+> cada pixel (`__builtin_bswap32`) no upload, em `source/sprite.c`.
 
 **Sobrescrita opcional no SD:** se você quiser um sprite
 personalizado, coloque o PNG dele em
@@ -133,7 +164,11 @@ citro2d/citro3d instalados e rodar `make` na raiz do projeto.
 
 | Arquivo | O que é |
 |---|---|
-| `source/main.c` | O app (C, citro2d) |
+| `source/main.c` | O app (C, citro2d): grade 6×5, página com abas, busca/filtro/menu |
+| `source/sprite.c` / `source/sprite.h` | Sprites do romfs sob demanda (correção de canais + pré-redução da grade) |
+| `tools/check_sintaxe.sh` / `tools/check_sprites.py` | Checagens locais (sintaxe com stubs + sprites embutidos) |
+| `tools/stubs/` | Stubs mínimos de libctru/citro2d só para a checagem de sintaxe no PC |
+| `mockups/` | Mockups aprovados da reconstrução (Opção A estilo PKSM) |
 | `source/data.h` | Structs e regras (tipos, vitrine, sets) |
 | `source/pokedex.c` | Tabela das 1025 espécies + efetividade |
 | `source/guias.c` | Evoluções + sets de cada espécie |
@@ -149,11 +184,17 @@ citro2d/citro3d instalados e rodar `make` na raiz do projeto.
 
 ## Limitações conhecidas
 
-- Não testado em 3DS real nem em save real (o app não toca em
-  saves, mas as telas, fontes e controles precisam do teste no
-  hardware).
-- Sprites individuais só aparecem com o pacote opcional do SD
-  (ver "Sprites dos Pokémon" acima).
+- A **versão anterior** (lista/grade 5×3) foi testada em 3DS
+  real: funcionava, mas a lista era apertada e os sprites saíam
+  cinza (canais trocados — ver "Sprites dos Pokémon").
+- Esta **reconstrução Opção A** (grade 6×5, página com abas,
+  busca/filtro, cores corrigidas) ainda **não foi testada no
+  hardware**: telas, toque, Circle Pad e a cor/tamanho dos
+  sprites precisam do teste no 3DS real. O app não toca em saves.
+- Formas usam o sprite da espécie base (a tela avisa); não há
+  sprites individuais de Mega/Gigantamax/regionais no pacote.
+- "Dynamax" na aba Mais só aparece quando há forma Gigantamax
+  registrada; a base não tem campo próprio de Dynamax.
 - Os sets marcados "(SUGESTAO)" são sugestões geradas por modelo,
   não sets de torneio.
 - O primeiro build real é o do GitHub Actions (não há devkitARM
