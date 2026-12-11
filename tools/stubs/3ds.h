@@ -53,7 +53,11 @@ typedef u32 Handle;
 #define C3D_FRAME_SYNCDRAW 1
 
 #define GPU_RGBA8 0
+/* GPU_TEXTURE_FILTER_PARAM (libctru, <3ds/gpu/enums.h>): filtro de
+ * textura do C3D_TexSetFilter. NEAREST = vizinho mais proximo,
+ * LINEAR = interpolacao bilinear (minificacao suave). */
 #define GPU_NEAREST 0
+#define GPU_LINEAR 1
 
 typedef struct { void *data; u16 width; u16 height; } C3D_Tex;
 typedef struct { void *ptr; } C3D_RenderTarget;
@@ -75,6 +79,15 @@ typedef struct {
     s16 py;
 } touchPosition;
 void hidTouchRead(touchPosition* pos);
+
+/* Circle Pad (libctru, <3ds/services/hid.h>): hidCircleRead devolve
+ * o deslocamento do analogico, dx/dy em -156..156 (0 = centro).
+ * O app usa limiar + repeticao controlada (ver source/main.c). */
+typedef struct {
+    s16 dx;
+    s16 dy;
+} circlePosition;
+void hidCircleRead(circlePosition* pos);
 void gspWaitForVBlank(void);
 int romfsInit(void);
 void romfsExit(void);

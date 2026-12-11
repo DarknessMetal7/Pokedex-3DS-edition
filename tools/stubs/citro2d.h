@@ -37,6 +37,9 @@ void C2D_TextBufClear(C2D_TextBuf buf);
 void C2D_TextParse(C2D_Text *text, C2D_TextBuf buf, const char *str);
 void C2D_TextOptimize(C2D_Text *text);
 void C2D_DrawText(const C2D_Text *text, unsigned int flags, float x, float y, float z, float scaleX, float scaleY, u32 color);
+/* Dimensoes do texto ja parseado (citro2d, <citro2d/text.h>) — o app
+ * usa para centralizar nomes e dimensionar as pilulas de tipo. */
+void C2D_TextGetDimensions(const C2D_Text *text, float scaleX, float scaleY, float *outWidth, float *outHeight);
 C2D_SpriteSheet C2D_SpriteSheetLoadFromMem(const void *mem, size_t size);
 C2D_SpriteSheet C2D_SpriteSheetLoad(const char *path); /* sprites do SD (source/main.c) */
 void C2D_SpriteSheetFree(C2D_SpriteSheet sheet);
