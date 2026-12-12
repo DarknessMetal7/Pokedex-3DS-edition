@@ -33,17 +33,20 @@
  *    mostra a lista filtrada/ordenada.
  * Cores preto+roxo (Umbreon). Texto em ASCII (sem acentos): a fonte
  * padrao do 3DS pode nao renderizar acentos. Este app NAO edita
- * saves: ele so consulta. Especies/formas de Gen 8/9 aparecem
- * iguais as demais, so com contorno vermelho no quadro (sinal de
- * que nao pertencem aos jogos de 3DS; sem nenhum texto marcando).
+ * saves: ele so consulta/estuda. Por isso NAO ha contorno
+ * vermelho aqui (ele e so para editores de save, Editor/Cloner):
+ * especies/formas de qualquer geracao aparecem iguais as demais.
  *
  * Botoes (convencoes do PKSM):
- *  D-pad/Circle Pad: cursor | A: abrir pagina | B: voltar (na
- *  lista, B pede confirmacao para sair) | L/R: geracao na lista,
- *  aba na pagina | X: trocar forma | Y: buscar | START: menu
+ *  D-pad/Circle Pad: cursor na grade | A: abrir pagina | B:
+ *  voltar (na lista, B pede confirmacao para sair) | L/R: rolar
+ *  a grade de pagina na lista (proximos/anteriores); na pagina,
+ *  trocar de aba | D-pad esq/dir na pagina: trocar de aba (igual
+ *  L/R) | X: trocar forma | Y: buscar | START: menu
  *  (buscar/filtrar/ordenar/ir para geracao) | SELECT segurado:
- *  ajuda da tela | Toque: grade/botoes/abas; primeiro toque
- *  seleciona, segundo toque no mesmo Pokemon abre a pagina.
+ *  ajuda da tela | Toque: grade/botoes/abas/barrinha lateral;
+ *  primeiro toque seleciona, segundo toque no mesmo Pokemon abre
+ *  a pagina; tocar/arrastar a barrinha rola a grade.
  *
  * Sprites EMBUTIDOS no romfs (tools/sprites.zip + build.yml):
  * cache por pagina da grade (30 pre-reduzidos a 48px, textura
@@ -239,7 +242,6 @@ typedef struct {
     u8 stats[6];
     const char *golpes[4];
     int gen;
-    int vitrine;
     const char *evol;
     const PokeSet *single, *duplas;
 } Vista;
@@ -259,7 +261,6 @@ static int vistaAtual(Vista *v) {
             v->stats[3] = f->spa; v->stats[4] = f->spd; v->stats[5] = f->spe;
             for (int i = 0; i < 4; i++) v->golpes[i] = f->golpes[i];
             v->gen = f->gen;
-            v->vitrine = forma_eh_vitrine(f);
             v->evol = f->evol;
             v->single = &f->single; v->duplas = &f->duplas;
             return 1;
@@ -274,7 +275,6 @@ static int vistaAtual(Vista *v) {
         v->stats[3] = p->spa; v->stats[4] = p->spd; v->stats[5] = p->spe;
         for (int i = 0; i < 4; i++) v->golpes[i] = p->golpes[i];
         v->gen = dex_para_gen(dex);
-        v->vitrine = poke_eh_vitrine(dex);
         v->evol = (g != NULL) ? g->evol : "";
         v->single = (g != NULL) ? &g->single : NULL;
         v->duplas = (g != NULL) ? &g->duplas : NULL;
@@ -386,13 +386,6 @@ static void pilulasTiposCentro(float cx, float y, u8 tipo1, u8 tipo2) {
     x += pilulaTipo(x, y, tipo1) + 5.0f;
     if (tipo2 != T_NENHUM) pilulaTipo(x, y, tipo2);
 }
-/* Contorno vermelho do quadro: especie/forma de jogo posterior
- * aos de 3DS. Sem texto nenhum — o Pokemon aparece igual aos
- * demais, so o quadro ganha o contorno vermelho (pedido do Guigo:
- * "vitrine" era so o modo de falar dele). */
-static void contornoIncompativel(float x, float y, float w, float h) {
-    moldura(x, y, w, h, COL_RED, 2.0f);
-}
 static void cabecalho(float largura, const char *titulo, const char *sub) {
     C2D_DrawRectSolid(0.0f, 0.0f, 0.15f, largura, 34.0f, C2D_Color32(13, 8, 31, 245));
     C2D_DrawRectSolid(0.0f, 34.0f, 0.15f, largura, 2.0f, COL_PURPLE);
@@ -493,15 +486,21 @@ static void desenharSprite(const Sprite *sp, u8 tipo, float cx, float cy, float 
 }
 
 /* Geometria da grade (tela de baixo) — uma fonte so para desenho
- * e toque. Celula 50x35, sprite de 40px centrado (transborda 2-3px
- * para o vao entre celulas; os fundos sao desenhados antes). */
-#define GRADE_X0 5.0f
+ * e toque. Celula 48x35, sprite de 40px centrado; a grade ocupa
+ * x=3..301 e a barrinha lateral de rolagem fica em x=305..316,
+ * sem apertar os sprites (pedido do Guigo, 2026-12-11). */
+#define GRADE_X0 3.0f
 #define GRADE_Y0 26.0f
-#define GRADE_CW 52.0f
+#define GRADE_CW 50.0f
 #define GRADE_CH 37.0f
-#define GRADE_CELL_W 50.0f
+#define GRADE_CELL_W 48.0f
 #define GRADE_CELL_H 35.0f
 #define GRADE_SPRITE_TAM 40.0f
+/* Barrinha lateral: trilho na altura da grade (5 linhas). */
+#define BARRA_X 305.0f
+#define BARRA_Y GRADE_Y0
+#define BARRA_W 11.0f
+#define BARRA_H (GRID_ROWS * GRADE_CH - 2.0f)
 static void retCelula(int i, float *x, float *y) {
     *x = GRADE_X0 + (float)(i % GRID_COLS) * GRADE_CW;
     *y = GRADE_Y0 + (float)(i / GRID_COLS) * GRADE_CH;
@@ -557,7 +556,6 @@ static void desenharListaTopo(void) {
     painel(10.0f, 44.0f, 140.0f, 164.0f, COL_PANEL, COL_PURPLE);
     C2D_DrawCircleSolid(80.0f, 99.0f, 0.25f, 45.0f, C2D_Color32(42, 25, 82, 255));
     desenharSprite(&spriteGrande, v.tipo1, 80.0f, 99.0f, 88.0f);
-    if (v.vitrine) contornoIncompativel(10.0f, 44.0f, 140.0f, 164.0f);
     snprintf(buf, sizeof(buf), "#%04d", (int)selDex());
     desenharTextoCentro(buf, 80.0f, 148.0f, 0.48f, COL_CYAN);
     desenharTextoCentroFit(v.nome, 80.0f, 163.0f, 132.0f, 0.66f, COL_WHITE);
@@ -586,16 +584,12 @@ static void desenharListaTopo(void) {
             float x = 175.0f + (float)(i % 2) * 104.0f;
             float y = 126.0f + (float)(i / 2) * 28.0f;
             char rot[40];
-            int incompativel;
             if (i == 0) {
                 snprintf(rot, sizeof(rot), "Normal");
-                incompativel = poke_eh_vitrine(selDex());
             } else {
                 rotuloFormaCurto(selDex(), &POKE_FORMAS[idx[i - 1]], rot, (int)sizeof(rot));
-                incompativel = forma_eh_vitrine(&POKE_FORMAS[idx[i - 1]]);
             }
             botao(x, y, 96.0f, 24.0f, rot, formaIdx == i);
-            if (incompativel) contornoIncompativel(x - 1.0f, y - 1.0f, 98.0f, 26.0f);
         }
         if (n + 1 > 4) {
             snprintf(buf, sizeof(buf), "+%d formas na pagina (aba Formas)", n + 1 - 4);
@@ -605,7 +599,7 @@ static void desenharListaTopo(void) {
     textoStatusFiltro(buf, (int)sizeof(buf));
     desenharTextoFitEsq(buf, 175.0f, 196.0f, 204.0f, 0.40f, COL_GRAY);
     if (msg[0] != '\0') rodape(400.0f, msg, msgColor);
-    else rodape(400.0f, "D-pad/Circle Pad: mover   A: pagina   B: voltar   L/R: geracao",
+    else rodape(400.0f, "D-pad: mover   A: pagina   L/R: rolar grade   B: voltar",
                 COL_GRAY);
 }
 
@@ -640,25 +634,34 @@ static void desenharListaBaixo(void) {
                               31.0f, 10.0f, C2D_Color32(7, 5, 18, 200));
             snprintf(buf, sizeof(buf), "%03d", (int)p->dex);
             desenharTextoCentro(buf, x + 17.5f, y + GRADE_CELL_H - 11.0f, 0.36f, COL_GRAY);
-            if (pos == selPos && poke_eh_vitrine(p->dex)) {
-                /* Incompativel selecionado: vermelho por fora,
-                 * selecao ciano/amarela por dentro. */
-                contornoIncompativel(x - 2.0f, y - 2.0f,
-                                     GRADE_CELL_W + 4.0f, GRADE_CELL_H + 4.0f);
-                moldura(x, y, GRADE_CELL_W, GRADE_CELL_H, COL_CYAN, 2.0f);
-                moldura(x + 2.0f, y + 2.0f, GRADE_CELL_W - 4.0f,
-                        GRADE_CELL_H - 4.0f, COL_YELLOW, 1.0f);
-            } else {
-                if (poke_eh_vitrine(p->dex)) {
-                    contornoIncompativel(x, y, GRADE_CELL_W, GRADE_CELL_H);
-                }
-                if (pos == selPos) {
-                    moldura(x - 2.0f, y - 2.0f, GRADE_CELL_W + 4.0f,
-                            GRADE_CELL_H + 4.0f, COL_CYAN, 3.0f);
-                    moldura(x, y, GRADE_CELL_W, GRADE_CELL_H, COL_YELLOW, 1.0f);
-                }
+            if (pos == selPos) {
+                moldura(x - 2.0f, y - 2.0f, GRADE_CELL_W + 4.0f,
+                        GRADE_CELL_H + 4.0f, COL_CYAN, 3.0f);
+                moldura(x, y, GRADE_CELL_W, GRADE_CELL_H, COL_YELLOW, 1.0f);
             }
         }
+    }
+    /* Barrinha lateral de rolagem: trilho + cursor proporcional
+     * a pagina atual. Tocavel/arrastavel (ver tocarBarraRolagem). */
+    painel(BARRA_X, BARRA_Y, BARRA_W, BARRA_H, COL_PANEL, COL_LINE);
+    {
+        int paginas = totalPaginas();
+        float cursorH, cursorY;
+        if (paginas <= 1 || listaCount <= 0) {
+            cursorH = BARRA_H - 4.0f;
+            cursorY = BARRA_Y + 2.0f;
+        } else {
+            cursorH = BARRA_H * (float)GRID_PER_PAGE / (float)listaCount;
+            if (cursorH < 20.0f) cursorH = 20.0f;
+            if (cursorH > BARRA_H - 4.0f) cursorH = BARRA_H - 4.0f;
+            cursorY = BARRA_Y + (BARRA_H - cursorH) *
+                      (float)paginaAtual() / (float)(paginas - 1);
+        }
+        C2D_DrawRectSolid(BARRA_X + 2.0f, cursorY, 0.5f,
+                          BARRA_W - 4.0f, cursorH,
+                          (paginas <= 1) ? COL_LINE : COL_PURPLE);
+        moldura(BARRA_X + 2.0f, cursorY, BARRA_W - 4.0f, cursorH,
+                COL_CYAN, 1.0f);
     }
     for (int i = 0; i < 4; i++) {
         float x, y, w, h;
@@ -678,7 +681,6 @@ static void desenharPaginaTopo(void) {
     painel(10.0f, 44.0f, 132.0f, 164.0f, COL_PANEL, COL_PURPLE);
     C2D_DrawCircleSolid(76.0f, 101.0f, 0.25f, 49.0f, C2D_Color32(43, 26, 84, 255));
     desenharSprite(&spriteGrande, v.tipo1, 76.0f, 101.0f, 92.0f);
-    if (v.vitrine) contornoIncompativel(10.0f, 44.0f, 132.0f, 164.0f);
     if (formaIdx == 0) snprintf(buf, sizeof(buf), "Forma: Normal");
     else {
         int idx[MAX_FORMAS_DEX];
@@ -729,7 +731,7 @@ static void desenharPaginaTopo(void) {
                               C2D_Color32(cores[i][0], cores[i][1], cores[i][2], 255));
         }
     }
-    rodape(400.0f, "B: voltar   X: forma   L/R: aba   SELECT: ajuda", COL_GRAY);
+    rodape(400.0f, "B: voltar   X: forma   D-pad esq/dir: aba   SELECT: ajuda", COL_GRAY);
 }
 
 /* Linhas de conteudo das abas Golpes/Itens/Mais. */
@@ -885,24 +887,15 @@ static void desenharPaginaBaixo(void) {
             float y = FORMA_ROW_Y0 + (float)r * FORMA_ROW_H;
             char rot[64];
             if (i >= total) break;
-            int incompativel;
             if (i == 0) {
                 snprintf(rot, sizeof(rot), "Normal");
-                incompativel = poke_eh_vitrine(selDex());
             } else {
                 const PokeForma *f = &POKE_FORMAS[idx[i - 1]];
                 snprintf(rot, sizeof(rot), "%s (Gen %d)", f->nome, (int)f->gen);
-                incompativel = forma_eh_vitrine(f);
             }
             if (i == formaIdx) {
                 C2D_DrawRectSolid(16.0f, y, 0.3f, 288.0f, 20.0f, COL_PANEL2);
-                if (incompativel) {
-                    /* Vermelho por fora, selecao ciano por dentro. */
-                    contornoIncompativel(14.0f, y - 1.0f, 292.0f, 22.0f);
-                }
                 moldura(16.0f, y, 288.0f, 20.0f, COL_CYAN, 1.0f);
-            } else if (incompativel) {
-                contornoIncompativel(16.0f, y, 288.0f, 20.0f);
             }
             desenharTextoFitEsq(rot, 24.0f, y + 3.0f, 272.0f, 0.48f,
                                 (i == formaIdx) ? COL_YELLOW : COL_WHITE);
@@ -935,7 +928,7 @@ static void desenharPaginaBaixo(void) {
                                  304.0f, 194.0f, 0.38f, COL_GRAY);
         }
     }
-    rodape(320.0f, "Toque nas abas  |  L/R: aba  |  B: voltar", COL_GRAY);
+    rodape(320.0f, "Toque nas abas  |  D-pad esq/dir: aba  |  B: voltar", COL_GRAY);
 }
 
 /* --- Busca (teclado de toque + D-pad) --- */
@@ -1128,7 +1121,7 @@ static void desenharMenuTopo(void) {
     desenharTexto(buf, 24.0f, 84.0f, 0.5f, COL_CYAN);
     desenharTexto("Buscar, filtrar e ordenar mudam a grade.", 24.0f, 116.0f, 0.5f, COL_WHITE);
     desenharTexto("Ir para geracao filtra a geracao escolhida.", 24.0f, 138.0f, 0.5f, COL_WHITE);
-    desenharTexto("L/R na lista tambem pula de geracao.", 24.0f, 160.0f, 0.5f, COL_GRAY);
+    desenharTexto("L/R na lista rola a grade de pagina.", 24.0f, 160.0f, 0.5f, COL_GRAY);
     rodape(400.0f, "D-pad + A ou toque   B: voltar", COL_GRAY);
 }
 static void desenharMenuBaixo(void) {
@@ -1164,7 +1157,7 @@ static void desenharGeracaoTopo(void) {
                       60.0f + (float)(g % 5) * 24.0f, 0.5f,
                       (filtroGen == g + 1) ? COL_YELLOW : COL_WHITE);
     }
-    desenharTexto("Gen 8/9: quadro com contorno vermelho.", 24.0f, 188.0f, 0.46f, COL_GRAY);
+    desenharTexto("Gen 8/9 tambem da para estudar aqui.", 24.0f, 188.0f, 0.46f, COL_GRAY);
     rodape(400.0f, "D-pad + A ou toque   B: voltar", COL_GRAY);
 }
 static void desenharGeracaoBaixo(void) {
@@ -1191,18 +1184,18 @@ static void desenharAjuda(int telaBaixo) {
         "D-pad/Circle Pad: mover na grade",
         "A: abrir a pagina do Pokemon",
         "Toque: 1o seleciona, 2o abre",
-        "L/R: pular de geracao",
-        "X: trocar forma no resumo",
-        "Y: buscar  |  START: menu",
-        "B: sair (pede confirmacao)",
+        "L/R: rolar a grade de pagina",
+        "Barrinha lateral: tocar/arrastar",
+        "X: forma  |  Y: buscar",
+        "START: menu  |  B: sair",
         "SELECT segurado: esta ajuda",
     };
     static const char *linhasPagina[] = {
+        "D-pad esq/dir: trocar aba",
         "L/R ou toque: trocar aba",
         "Formas/Golpes/Itens/Mais",
-        "X ou D-pad esq/dir: forma",
+        "X: trocar forma",
         "D-pad cima/baixo: rolar/forma",
-        "A: proxima aba",
         "Y: buscar  |  START: menu",
         "B: voltar para a mesma celula",
         "SELECT segurado: esta ajuda",
@@ -1214,8 +1207,8 @@ static void desenharAjuda(int telaBaixo) {
         "B: voltar / cancelar",
         "START: menu (na lista/pagina)",
         "SELECT segurado: esta ajuda",
-        "Quadro vermelho: Pokemon de",
-        "jogo posterior aos de 3DS",
+        "Pokedex e so para estudar:",
+        "nao edita save nenhum",
     };
     const char **linhas = (modo == M_LISTA) ? linhasLista
                           : (modo == M_PAGINA) ? linhasPagina : linhasGeral;
@@ -1306,45 +1299,26 @@ static void trocarForma(int dir) {
     if (formaIdx < 0) formaIdx += n + 1;
     abaScroll = 0;
 }
-static void irParaGeracao(int dir) {
-    if (filtroGen != 0) {
-        /* Com filtro de geracao, L/R troca a geracao filtrada. */
-        filtroGen += dir;
-        if (filtroGen < 1) filtroGen = 9;
-        if (filtroGen > 9) filtroGen = 1;
-        reconstruirLista(0);
-        formaIdx = 0;
-        setMsg("Geracao filtrada trocada (L/R).", COL_CYAN);
-        return;
+/* Rola a grade para a pagina pedida (L/R e barrinha lateral),
+ * mantendo a mesma posicao dentro da pagina quando possivel.
+ * Retorna 1 se a selecao/pagina mudou. */
+static int rolarParaPagina(int pagina) {
+    int pos;
+    if (listaCount <= 0) return 0;
+    if (pagina < 0) pagina = 0;
+    if (pagina >= totalPaginas()) pagina = totalPaginas() - 1;
+    if (pagina == paginaAtual()) return 0;
+    pos = pagina * GRID_PER_PAGE + (selPos % GRID_PER_PAGE);
+    if (pos >= listaCount) pos = listaCount - 1;
+    selecionarPos(pos);
+    return 1;
+}
+static void rolarGrade(int dir) {
+    if (!rolarParaPagina(paginaAtual() + dir)) {
+        setMsg(dir < 0 ? "Ja esta na primeira pagina."
+                       : "Ja esta na ultima pagina.", COL_GRAY);
     }
-    {
-        int genAtual;
-        int alvo;
-        int melhorGen = -1;
-        if (listaCount <= 0) return;
-        genAtual = dex_para_gen(selDex());
-        alvo = genAtual + dir;
-        if (alvo < 1 || alvo > 9) {
-            setMsg(dir < 0 ? "Ja esta na primeira geracao."
-                           : "Ja esta na ultima geracao.", COL_GRAY);
-            return;
-        }
-        /* Primeira posicao da geracao alvo na lista atual; se o
-         * filtro de tipo/busca esvaziou essa geracao, vai para a
-         * geracao mais proxima na mesma direcao. */
-        for (int i = 0; i < listaCount; i++) {
-            int g = dex_para_gen(lista[i]);
-            if (g == alvo) { selecionarPos(i); return; }
-            if (dir > 0 && g > genAtual && (melhorGen < 0 || g < melhorGen)) melhorGen = g;
-            if (dir < 0 && g < genAtual && (melhorGen < 0 || g > melhorGen)) melhorGen = g;
-        }
-        if (melhorGen > 0) {
-            for (int i = 0; i < listaCount; i++) {
-                if (dex_para_gen(lista[i]) == melhorGen) { selecionarPos(i); return; }
-            }
-        }
-        setMsg("Nenhum Pokemon de outra geracao neste filtro.", COL_GRAY);
-    }
+    needConfirmExit = 0;
 }
 static void abrirBusca(void) {
     if (modo == M_LISTA || modo == M_PAGINA) retornoModo = modo;
@@ -1433,7 +1407,7 @@ static void ativarItemGeracao(int i) {
     reconstruirLista(0);
     formaIdx = 0;
     modo = M_LISTA;
-    setMsg(filtroGen ? "Geracao filtrada. L/R troca." : "Todas as geracoes.", COL_CYAN);
+    setMsg(filtroGen ? "Geracao filtrada." : "Todas as geracoes.", COL_CYAN);
 }
 
 static void editarBusca(int acao, char c) {
@@ -1470,9 +1444,25 @@ static void cancelarBusca(void) {
     modo = retornoModo;
 }
 
+/* Toque/arrasto na barrinha lateral: a altura do toque escolhe
+ * a pagina da grade. Retorna 1 se o toque foi na barrinha. */
+static int tocarBarraRolagem(int px, int py) {
+    int pagina;
+    if (listaCount <= GRID_PER_PAGE) return 0;
+    if (px < (int)(BARRA_X - 2.0f)) return 0;
+    if (py < (int)(BARRA_Y - 2.0f) ||
+        py >= (int)(BARRA_Y + BARRA_H + 2.0f)) return 0;
+    pagina = (int)((float)(py - (int)BARRA_Y) * (float)totalPaginas() /
+                   BARRA_H);
+    rolarParaPagina(pagina);
+    needConfirmExit = 0;
+    return 1;
+}
+
 /* Trata um toque na tela de baixo. Retorna 1 se redesenha. */
 static int tratarToque(int px, int py) {
     if (modo == M_LISTA) {
+        if (tocarBarraRolagem(px, py)) return 1;
         for (int i = 0; i < 4; i++) {
             float x, y, w, h;
             retBotaoLista(i, &x, &y, &w, &h);
@@ -1700,13 +1690,20 @@ int main(int argc, char **argv) {
             hidTouchRead(&tp);
             if (tratarToque(tp.px, tp.py)) acted = 1;
         }
+        /* Arrastar a barrinha lateral rola a grade junto do dedo. */
+        if (modo == M_LISTA && (kHeld & KEY_TOUCH) != 0 &&
+            (kDown & KEY_TOUCH) == 0) {
+            touchPosition tp;
+            hidTouchRead(&tp);
+            if (tocarBarraRolagem(tp.px, tp.py)) acted = 1;
+        }
         if (modo == M_LISTA) {
             if ((kDown & KEY_DLEFT) != 0) { selecionarPos(selPos - 1); acted = 1; }
             if ((kDown & KEY_DRIGHT) != 0) { selecionarPos(selPos + 1); acted = 1; }
             if ((kDown & KEY_DUP) != 0) { selecionarPos(selPos - GRID_COLS); acted = 1; }
             if ((kDown & KEY_DDOWN) != 0) { selecionarPos(selPos + GRID_COLS); acted = 1; }
-            if ((kDown & KEY_L) != 0) { irParaGeracao(-1); needConfirmExit = 0; acted = 1; }
-            if ((kDown & KEY_R) != 0) { irParaGeracao(1); needConfirmExit = 0; acted = 1; }
+            if ((kDown & KEY_L) != 0) { rolarGrade(-1); acted = 1; }
+            if ((kDown & KEY_R) != 0) { rolarGrade(1); acted = 1; }
             if ((kDown & KEY_X) != 0) { trocarForma(1); needConfirmExit = 0; acted = 1; }
             if ((kDown & KEY_Y) != 0) { abrirBusca(); acted = 1; }
             if ((kDown & KEY_START) != 0) { abrirMenu(); acted = 1; }
@@ -1727,8 +1724,8 @@ int main(int argc, char **argv) {
             if ((kDown & KEY_R) != 0) { aba = (aba + 1) % NUM_ABAS; abaScroll = 0; acted = 1; }
             if ((kDown & KEY_A) != 0) { aba = (aba + 1) % NUM_ABAS; abaScroll = 0; acted = 1; }
             if ((kDown & KEY_X) != 0) { trocarForma(1); acted = 1; }
-            if ((kDown & KEY_DLEFT) != 0) { trocarForma(-1); acted = 1; }
-            if ((kDown & KEY_DRIGHT) != 0) { trocarForma(1); acted = 1; }
+            if ((kDown & KEY_DLEFT) != 0) { aba = (aba + NUM_ABAS - 1) % NUM_ABAS; abaScroll = 0; acted = 1; }
+            if ((kDown & KEY_DRIGHT) != 0) { aba = (aba + 1) % NUM_ABAS; abaScroll = 0; acted = 1; }
             if ((kDown & KEY_DUP) != 0) {
                 if (aba == ABA_FORMAS) trocarForma(-1);
                 else abaScroll--;
