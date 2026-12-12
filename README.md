@@ -38,6 +38,13 @@ Pokémon Save Editor e Pokémon Comparator).
   filtrada/ordenada.
 - **Só consulta**: este app **NÃO edita saves** nem injeta nada.
   Ele só mostra informações.
+- **Música de fundo em loop**: toca desde a tela principal (e
+  continua nas outras telas, sem reiniciar), via NDSP, do arquivo
+  embutido `romfs:/bgm.wav` (22050 Hz, mono, 16 bits, ~19,9 s —
+  leve para o Old 3DS). Vale no `.cia` e no `.3dsx`. É diferente
+  do som do banner (`banner.wav`, só no menu do 3DS com o `.cia`
+  instalado), que continua igual. Se o áudio falhar por algum
+  motivo, o app segue normal, em silêncio.
 
 ## Sem contorno vermelho (só estudo)
 
@@ -171,6 +178,8 @@ citro2d/citro3d instalados e rodar `make` na raiz do projeto.
 |---|---|
 | `source/main.c` | O app (C, citro2d): grade 6×5, página com abas, busca/filtro/menu |
 | `source/sprite.c` / `source/sprite.h` | Sprites do romfs sob demanda (correção de canais + pré-redução da grade) |
+| `source/audio.c` / `source/audio.h` | Música de fundo em loop via NDSP (2 buffers, sem thread; falha = silêncio) |
+| `romfs/bgm.wav` (~19,9 s) | Música de fundo embutida (22050 Hz, mono, 16 bits) |
 | `tools/check_sintaxe.sh` / `tools/check_sprites.py` | Checagens locais (sintaxe com stubs + sprites embutidos) |
 | `tools/stubs/` | Stubs mínimos de libctru/citro2d só para a checagem de sintaxe no PC |
 | `mockups/` | Mockups aprovados da reconstrução (Opção A estilo PKSM) |
@@ -204,6 +213,10 @@ citro2d/citro3d instalados e rodar `make` na raiz do projeto.
   Launcher não tem banner nem som de menu. O som foi aprovado pelo
   Guigo ouvindo o arquivo; a confirmação no menu do 3DS real vem
   no próximo teste.
+- A **música de fundo** (`romfs/bgm.wav`) ainda não tem botão de
+  mudo/volume no app — o volume é fixo (mix 0.6 no NDSP); o volume
+  do console continua valendo. A confirmação no 3DS real vem no
+  próximo teste.
 - Formas usam o sprite da espécie base (a tela avisa); não há
   sprites individuais de Mega/Gigantamax/regionais no pacote.
 - "Dynamax" na aba Mais só aparece quando há forma Gigantamax
