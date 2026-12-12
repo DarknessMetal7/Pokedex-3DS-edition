@@ -83,6 +83,8 @@ jobs:
           # faltar, o build falha de proposito para o som nao sumir
           # em silencio.
           test -f banner.wav
+          test -s banner.wav
+          md5sum banner.wav
           bannertool makebanner -i "$BANNER" -a banner.wav -o build/banner.bnr
           bannertool makesmdh -s "Pokedex 3DS edition" -l "Pokedex 3DS edition" -p "DarknessMetal7" -i "$ICON" -o build/icon.icn
           test -f build/banner.bnr
