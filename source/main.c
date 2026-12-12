@@ -6,6 +6,7 @@
  * incluir a header gerada; NUNCA declarar extern sprites_t3x_size). */
 #include "data.h"
 #include "sprite.h" /* sprites embutidos no romfs (source/sprite.c) */
+#include "audio.h"  /* musica de fundo em loop via NDSP (source/audio.c) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1609,6 +1610,9 @@ int main(int argc, char **argv) {
      * Sem romfs, so a sobrescrita opcional do SD funciona e o
      * resto usa o emblema do tipo. */
     romfsOk = (romfsInit() == 0);
+    /* Musica de fundo em loop desde a tela principal (continua
+     * nas outras telas). Se falhar, segue em silencio. */
+    if (romfsOk) bgm_init();
     reconstruirLista(1);
     msgColor = COL_GREEN;
     if (romfsOk == 0) {
@@ -1619,6 +1623,7 @@ int main(int argc, char **argv) {
     drawUI();
     while (aptMainLoop() && !sair) {
         u32 kDown, kHeld, navHeld, dirCircle = 0;
+        bgm_update(); /* reenche buffer do DSP terminado (1x/frame) */
         circlePosition cp;
         int acted = 0;
         hidScanInput();
@@ -1827,6 +1832,7 @@ int main(int argc, char **argv) {
     sprite_liberar(&spriteGrande);
     if (sheet != NULL) C2D_SpriteSheetFree(sheet);
     if (textBuf != NULL) C2D_TextBufDelete(textBuf);
+    bgm_exit(); /* antes do romfsExit: o BGM le romfs:/bgm.wav */
     romfsExit();
     C2D_Fini();
     C3D_Fini();
