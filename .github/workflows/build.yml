@@ -34,6 +34,17 @@ jobs:
           test "$(ls romfs/sprites | wc -l)" -eq 1025
           ls romfs/sprites | head -3
 
+      # Musica de fundo (BGM em loop via NDSP, source/audio.c):
+      # romfs/bgm.wav (22050 Hz, mono, 16 bits) vai embutido no
+      # romfs junto dos sprites — o unzip acima nao apaga o
+      # arquivo. Se ele faltar, o build falha de proposito para
+      # a musica nao sumir em silencio (mesmo padrao do banner.wav).
+      - name: Conferir musica de fundo no romfs
+        run: |
+          set -e
+          test -f romfs/bgm.wav
+          ls -lh romfs/bgm.wav
+
       - name: Build 3DSX e SMDH
         run: make
 
