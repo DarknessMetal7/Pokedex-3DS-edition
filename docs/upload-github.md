@@ -1,18 +1,30 @@
-# Upload e verificação do build — Pokédex 3DS Edition (contorno vermelho)
+# Upload e verificação do build — Pokédex 3DS Edition (controles e barrinha)
 
 Este roteiro é para o agente principal executar pela interface web do
 GitHub, no Environment 1 já autenticado. Não usar o conector/MCP para
 escrita (retorna 403). Repositório:
 `https://github.com/DarknessMetal7/Pokedex-3DS-edition`, branch `main`.
 
-Este ajuste pontual (pedido do Guigo em 2026-12-11, depois de ver
-as telas do resultado da Opção A) muda somente os arquivos listados
-abaixo: sai todo texto/marcador de "vitrine" da interface (selo,
-marcador "V" da grade, "[VITRINE]" nas formas e legendas) e entra
-**contorno vermelho no quadro** do Pokémon/forma de jogo posterior
-aos de 3DS — na grade, no quadro do sprite (resumo e página), nos
-chips de forma do resumo e na linha da forma na aba Formas,
-combinando com a moldura de seleção ciano/amarela sem escondê-la.
+Estes ajustes (pedidos do Guigo em 2026-12-11, depois de testar e
+aprovar a Opção A no 3DS real — build verde run 48899704906) mudam
+somente os arquivos listados abaixo:
+
+- **Sem contorno vermelho na Pokédex** (é só estudo; contorno
+  vermelho fica só em Editor/Cloner): removido da grade, do resumo,
+  dos chips de forma e da aba Formas, sem nenhum texto de vitrine.
+- **D-pad Esquerda/Direita troca as abas** na página do Pokémon,
+  igual L/R (que continua trocando abas na página). Na grade, o
+  D-pad continua movendo o cursor. Forma troca no X (e D-pad
+  Cima/Baixo na aba Formas, como antes).
+- **L/R rola a grade de página** na lista (próximos/anteriores
+  depois do último mostrado na tela de baixo), mantendo a posição
+  dentro da página. L/R não pula mais de geração — geração continua
+  no botão Geração/menu START/filtro.
+- **Barrinha lateral de rolagem** na grade (tela de baixo, à
+  direita): trilho + cursor proporcional à página, tocável e
+  arrastável para rolar pra cima e pra baixo. A grade encolheu só
+  a largura da célula (50→48px, sprite continua 40px) para caber.
+
 O workflow `.github/workflows/build.yml` **não mudou**, então ele
 não precisa ser reenviado. Como o workflow já existe e roda a cada
 push na `main`, os commits intermediários também podem disparar
@@ -27,18 +39,18 @@ resultado ficar incerto, parar e conferir o repositório antes de
 repetir qualquer upload.
 
 1. `docs/` — `upload-github.md` (este arquivo).
-   Commit: `Pokedex 3DS: roteiro do ajuste do contorno vermelho`
+   Commit: `Pokedex 3DS: roteiro dos controles e da barrinha lateral`
 2. Raiz — `README.md` (substituir o existente).
-   Commit: `Pokedex 3DS: README do contorno vermelho`
+   Commit: `Pokedex 3DS: README dos controles e da barrinha lateral`
 3. `source/` — `main.c` (substituir o existente). Este passo vai
    por último para o build final já enxergar código e documentação
    completos.
-   Commit: `Pokedex 3DS: contorno vermelho sem selo de texto`
+   Commit: `Pokedex 3DS: D-pad nas abas, L/R rola a grade, barrinha lateral e sem contorno`
 
 ## Não enviar
 
-- `mockups/` (prancha, telas e gerador são material de aprovação,
-  não fazem parte do app);
+- `mockups/` (prancha, telas do resultado e gerador são material de
+  aprovação, não fazem parte do app);
 - `romfs/sprites/*.png` soltos — os 1.025 PNGs continuam somente
   dentro de `tools/sprites.zip`, que **não mudou** e não precisa ser
   reenviado; o workflow extrai o zip para `romfs/sprites/` e exige
@@ -50,7 +62,7 @@ repetir qualquer upload.
   `source/lodepng.c`, `source/lodepng.h`, `Makefile`,
   `PokedexReal.rsf`, `banner.png`, `icon.png`, `gfx/`, `tools/`
   (incl. `tools/sprites.zip`) e `.github/workflows/build.yml`
-  (nada disso mudou neste ajuste);
+  (nada disso mudou nestes ajustes);
 - artefatos de build (`.3dsx`, `.cia`, `.smdh`, `.elf`, pasta
   `build/`).
 
@@ -68,7 +80,9 @@ repetir qualquer upload.
 5. Se `conclusion` for `success`, o link de download é
    `https://github.com/DarknessMetal7/Pokedex-3DS-edition/actions/runs/<id>`
    e o artefato esperado é `Pokedex3DSEdition` com `.3dsx`, `.smdh`
-   e `.cia`.
+   e `.cia`. Antes de pedir o teste, enviar as imagens do resultado
+   regeneradas em `mockups/resultado/` (grade com barrinha lateral
+   e sem contorno; página do Charizard sem contorno).
 6. Se falhar, ler o log do passo que falhou antes de alterar qualquer
    arquivo; corrigir a causa no workspace, reenviar só o arquivo
    alterado pela web e verificar o novo HEAD pela API. Não repetir um
@@ -77,18 +91,17 @@ repetir qualquer upload.
 
 ## Estado desta versão
 
-Grade 6×5 estilo PKSM na tela de baixo, resumo do selecionado na
-tela de cima, página do Pokémon com abas Formas/Golpes/Itens/Mais,
-busca, filtros, ordenação, toque (primeiro seleciona, segundo abre),
-correção dos canais de cor dos sprites (`__builtin_bswap32` em
-`source/sprite.c`) e, neste ajuste, contorno vermelho no quadro do
-Pokémon/forma de jogo posterior aos de 3DS, sem nenhum texto de
-"vitrine" na interface (a palavra só resta em comentários e nomes
-internos do código). Verificações locais deste ajuste:
-`sh tools/check_sintaxe.sh` e `python3 tools/check_sprites.py`
-passando. A reconstrução Opção A ainda não foi testada no 3DS
-real — cor/tamanho finais dos sprites, legibilidade do contorno
-vermelho combinado com a seleção, toque, Circle Pad, métricas da
-fonte e desempenho da grade no Old 3DS só se confirmam no teste
-dele. Imagens do resultado regeneradas em `mockups/resultado/`
-(não enviar ao GitHub).
+Grade 6×5 estilo PKSM na tela de baixo com barrinha lateral de
+rolagem tocável/arrastável, resumo do selecionado na tela de cima,
+página do Pokémon com abas Formas/Golpes/Itens/Mais (D-pad
+Esquerda/Direita e L/R trocam as abas), L/R rolando a grade de
+página na lista, busca, filtros, ordenação, toque (primeiro
+seleciona, segundo abre), correção dos canais de cor dos sprites
+(`__builtin_bswap32` em `source/sprite.c`) e **nenhum contorno
+vermelho** (Pokédex é só estudo). Verificações locais destes
+ajustes: `sh tools/check_sintaxe.sh` e `python3
+tools/check_sprites.py` passando. A Opção A foi testada e aprovada
+no 3DS real em 2026-12-11; estes ajustes de controle/barrinha só se
+confirmam no próximo teste dele (arrasto da barrinha, L/R de página
+em página, D-pad nas abas). Imagens do resultado regeneradas em
+`mockups/resultado/` (não enviar ao GitHub).
