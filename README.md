@@ -183,6 +183,7 @@ citro2d/citro3d instalados e rodar `make` na raiz do projeto.
 | `.github/workflows/build.yml` | Build automático |
 | `icon.png` (48x48) | Ícone do app |
 | `banner.png` (256x128) | Banner do app |
+| `banner.wav` (~2,8 s) | Som do banner no menu do 3DS ("ten ten tem plain", criado por nós e aprovado pelo Guigo em 2026-12-11; 22050 Hz, mono, 16 bits) |
 | `top.png` (400x240) | Fundo da tela de cima |
 | `bottom.png` (320x240) | Fundo da tela de baixo |
 | `gfx/sprites.t3s` | Lista dos fundos para o tex3ds |
@@ -197,6 +198,12 @@ citro2d/citro3d instalados e rodar `make` na raiz do projeto.
   Os ajustes seguintes (sem contorno vermelho, D-pad nas abas,
   L/R rolando a grade e barrinha lateral) aguardam o próximo
   teste no hardware. O app não toca em saves.
+- O **som do banner** ("ten ten tem plain", `banner.wav`) só
+  existe no **.cia instalado**: é o banner que o menu do 3DS
+  mostra/toca ao selecionar o ícone. O `.3dsx` aberto pelo Homebrew
+  Launcher não tem banner nem som de menu. O som foi aprovado pelo
+  Guigo ouvindo o arquivo; a confirmação no menu do 3DS real vem
+  no próximo teste.
 - Formas usam o sprite da espécie base (a tela avisa); não há
   sprites individuais de Mega/Gigantamax/regionais no pacote.
 - "Dynamax" na aba Mais só aparece quando há forma Gigantamax
