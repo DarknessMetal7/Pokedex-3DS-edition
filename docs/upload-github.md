@@ -1,34 +1,33 @@
-# Upload e verificação do build — Pokédex 3DS Edition (controles e barrinha)
+# Upload e verificação do build — Pokédex 3DS Edition (som do banner)
 
 Este roteiro é para o agente principal executar pela interface web do
 GitHub, no Environment 1 já autenticado. Não usar o conector/MCP para
 escrita (retorna 403). Repositório:
 `https://github.com/DarknessMetal7/Pokedex-3DS-edition`, branch `main`.
 
-Estes ajustes (pedidos do Guigo em 2026-12-11, depois de testar e
-aprovar a Opção A no 3DS real — build verde run 48899704906) mudam
-somente os arquivos listados abaixo:
+Esta mudança (pedida e aprovada pelo Guigo em 2026-12-11) coloca o
+**som do banner** na Pokédex: ao selecionar o ícone no menu do 3DS,
+toca o "ten ten tem plain" refinado, som criado por nós (sem
+problema de licença), aprovado por ele ouvindo o arquivo.
 
-- **Sem contorno vermelho na Pokédex** (é só estudo; contorno
-  vermelho fica só em Editor/Cloner): removido da grade, do resumo,
-  dos chips de forma e da aba Formas, sem nenhum texto de vitrine.
-- **D-pad Esquerda/Direita troca as abas** na página do Pokémon,
-  igual L/R (que continua trocando abas na página). Na grade, o
-  D-pad continua movendo o cursor. Forma troca no X (e D-pad
-  Cima/Baixo na aba Formas, como antes).
-- **L/R rola a grade de página** na lista (próximos/anteriores
-  depois do último mostrado na tela de baixo), mantendo a posição
-  dentro da página. L/R não pula mais de geração — geração continua
-  no botão Geração/menu START/filtro.
-- **Barrinha lateral de rolagem** na grade (tela de baixo, à
-  direita): trilho + cursor proporcional à página, tocável e
-  arrastável para rolar pra cima e pra baixo. A grade encolheu só
-  a largura da célula (50→48px, sprite continua 40px) para caber.
+- Novo arquivo na raiz: **`banner.wav`** (~2,8 s, 22050 Hz, mono,
+  16 bits — convertido de `~/workspace/sons/ten-ten-tem-plain-v2.wav`,
+  que era 44100 Hz; mesmo formato do `silent.wav` que o workflow
+  gerava antes, dentro do limite de ~3 s do banner).
+- `.github/workflows/build.yml`: o passo "Build CIA" não gera mais o
+  `silent.wav`; usa `bannertool makebanner -i "$BANNER" -a banner.wav`.
+  Se o `banner.wav` faltar, o build falha de propósito (`test -f`),
+  para o som não sumir em silêncio.
+- `README.md`: menciona o `banner.wav` na tabela de arquivos e nas
+  limitações.
+- Nenhum código do app, dado, sprite, `banner.png`, `icon.png`,
+  `Makefile` ou RSF mudou.
 
-O workflow `.github/workflows/build.yml` **não mudou**, então ele
-não precisa ser reenviado. Como o workflow já existe e roda a cada
-push na `main`, os commits intermediários também podem disparar
-builds; a verificação que vale é a do commit HEAD final (passo 3).
+**Importante:** o som do banner só existe no **.cia instalado** (é o
+banner que o menu do 3DS toca ao selecionar o ícone). O `.3dsx`
+aberto pelo Homebrew Launcher não tem banner nem som de menu. O
+artefato continua entregando `.3dsx`, `.smdh` e `.cia`; para ouvir o
+som, o Guigo precisa instalar o `.cia` novo (substituindo o antigo).
 
 ## Ordem obrigatória
 
@@ -38,33 +37,28 @@ repositório antes do passo seguinte. Se um passo falhar ou o
 resultado ficar incerto, parar e conferir o repositório antes de
 repetir qualquer upload.
 
+O workflow vai **por último**: se ele subisse antes do `banner.wav`,
+o build intermediário falharia no `test -f banner.wav`.
+
 1. `docs/` — `upload-github.md` (este arquivo).
-   Commit: `Pokedex 3DS: roteiro dos controles e da barrinha lateral`
-2. Raiz — `README.md` (substituir o existente).
-   Commit: `Pokedex 3DS: README dos controles e da barrinha lateral`
-3. `source/` — `main.c` (substituir o existente). Este passo vai
-   por último para o build final já enxergar código e documentação
-   completos.
-   Commit: `Pokedex 3DS: D-pad nas abas, L/R rola a grade, barrinha lateral e sem contorno`
+   Commit: `Pokedex 3DS: roteiro do som do banner`
+2. Raiz — `README.md` (substituir) e `banner.wav` (**arquivo novo**).
+   Commit: `Pokedex 3DS: som do banner ten ten tem plain`
+3. `.github/workflows/` — `build.yml` (substituir o existente).
+   Commit: `Pokedex 3DS: workflow usa banner.wav no banner do CIA`
 
 ## Não enviar
 
-- `mockups/` (prancha, telas do resultado e gerador são material de
-  aprovação, não fazem parte do app);
+- `mockups/` (material de aprovação, não faz parte do app);
 - `romfs/sprites/*.png` soltos — os 1.025 PNGs continuam somente
-  dentro de `tools/sprites.zip`, que **não mudou** e não precisa ser
-  reenviado; o workflow extrai o zip para `romfs/sprites/` e exige
-  exatamente 1.025 arquivos;
+  dentro de `tools/sprites.zip`, que **não mudou**;
 - variantes de arte (`banner-antes-*.png`, `banner-com-borrao.png`,
-  `banner-corrigido.png`, `icon-opcoes/`, `icon-v1-antigo.png`);
-- `source/pokedex.c`, `source/guias.c`, `source/formas.c`,
-  `source/data.h`, `source/sprite.c`, `source/sprite.h`,
-  `source/lodepng.c`, `source/lodepng.h`, `Makefile`,
-  `PokedexReal.rsf`, `banner.png`, `icon.png`, `gfx/`, `tools/`
-  (incl. `tools/sprites.zip`) e `.github/workflows/build.yml`
-  (nada disso mudou nestes ajustes);
-- artefatos de build (`.3dsx`, `.cia`, `.smdh`, `.elf`, pasta
-  `build/`).
+  `banner-corrigido.png`, `icon-opcoes/`, `icon-v1-antigo.png`) e os
+  outros sons de teste de `~/workspace/sons/` (só o `banner.wav` da
+  raiz do projeto entra);
+- `source/` (nada mudou), `Makefile`, `PokedexReal.rsf`,
+  `banner.png`, `icon.png`, `gfx/`, `tools/`;
+- artefatos de build (`.3dsx`, `.cia`, `.smdh`, `.elf`, `build/`).
 
 ## Verificação depois do último commit
 
@@ -80,9 +74,8 @@ repetir qualquer upload.
 5. Se `conclusion` for `success`, o link de download é
    `https://github.com/DarknessMetal7/Pokedex-3DS-edition/actions/runs/<id>`
    e o artefato esperado é `Pokedex3DSEdition` com `.3dsx`, `.smdh`
-   e `.cia`. Antes de pedir o teste, enviar as imagens do resultado
-   regeneradas em `mockups/resultado/` (grade com barrinha lateral
-   e sem contorno; página do Charizard sem contorno).
+   e `.cia`. Avisar o Guigo que o som só toca com o **.cia novo
+   instalado** (selecionar o ícone no menu do 3DS), não pelo `.3dsx`.
 6. Se falhar, ler o log do passo que falhou antes de alterar qualquer
    arquivo; corrigir a causa no workspace, reenviar só o arquivo
    alterado pela web e verificar o novo HEAD pela API. Não repetir um
@@ -91,17 +84,11 @@ repetir qualquer upload.
 
 ## Estado desta versão
 
-Grade 6×5 estilo PKSM na tela de baixo com barrinha lateral de
-rolagem tocável/arrastável, resumo do selecionado na tela de cima,
-página do Pokémon com abas Formas/Golpes/Itens/Mais (D-pad
-Esquerda/Direita e L/R trocam as abas), L/R rolando a grade de
-página na lista, busca, filtros, ordenação, toque (primeiro
-seleciona, segundo abre), correção dos canais de cor dos sprites
-(`__builtin_bswap32` em `source/sprite.c`) e **nenhum contorno
-vermelho** (Pokédex é só estudo). Verificações locais destes
-ajustes: `sh tools/check_sintaxe.sh` e `python3
-tools/check_sprites.py` passando. A Opção A foi testada e aprovada
-no 3DS real em 2026-12-11; estes ajustes de controle/barrinha só se
-confirmam no próximo teste dele (arrasto da barrinha, L/R de página
-em página, D-pad nas abas). Imagens do resultado regeneradas em
-`mockups/resultado/` (não enviar ao GitHub).
+Mesma Pokédex aprovada (Opção A, grade 6×5 com barrinha lateral,
+D-pad nas abas, L/R rolando a grade, sem contorno vermelho — build
+verde run 48918800382), agora com som de banner no .cia.
+Verificações locais desta mudança: `sh tools/check_sintaxe.sh` e
+`python3 tools/check_sprites.py` passando; `banner.wav` conferido
+(2,80 s, 22050 Hz, mono, PCM 16 bits). O som foi aprovado pelo
+Guigo ouvindo o arquivo; a confirmação tocando no menu do 3DS real
+vem no próximo teste dele, com o .cia novo instalado.
