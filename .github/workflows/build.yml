@@ -31,7 +31,8 @@ jobs:
           set -e
           test -f tools/sprites.zip
           unzip -o tools/sprites.zip -d romfs/
-          test "$(ls romfs/sprites | wc -l)" -eq 1025
+          test "$(ls romfs/sprites/*.png | wc -l)" -eq 1025
+          ls romfs/sprites/formas/*.png 2>/dev/null | wc -l || true
           ls romfs/sprites | head -3
 
       # Musica de fundo (BGM em loop via NDSP, source/audio.c):
