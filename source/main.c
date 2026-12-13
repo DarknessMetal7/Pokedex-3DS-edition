@@ -422,6 +422,8 @@ static int gradeSpritesPagina = -1;
 static int gradeSpritesVersao = -1;
 static Sprite spriteGrande;
 static u16 spriteGrandeDex = 0;
+static int spriteGrandeForma = -1; /* -1 base, >=0 indice global da forma */
+static int spriteGrandeEhBase = 1; /* 1 = mostrando sprite da base (avisar) */
 
 static int paginaAtual(void) {
     if (listaCount <= 0) return 0;
@@ -462,10 +464,23 @@ static const Sprite *spriteDaGrade(int pos) {
  * quando o selecionado muda. */
 static void garantirSpriteGrande(void) {
     u16 dex = selDex();
-    if (dex == spriteGrandeDex) return;
+    int formaGlobal = -1;
+    if (formaIdx > 0 && dex != 0) {
+        int idx[MAX_FORMAS_DEX];
+        int n = formasDaEspecie(dex, idx, MAX_FORMAS_DEX);
+        if (formaIdx <= n) formaGlobal = idx[formaIdx - 1];
+    }
+    if (dex == spriteGrandeDex && formaGlobal == spriteGrandeForma) return;
     sprite_liberar(&spriteGrande);
     spriteGrandeDex = dex;
-    if (dex != 0) sprite_carregar(dex, &spriteGrande);
+    spriteGrandeForma = formaGlobal;
+    spriteGrandeEhBase = 1;
+    if (dex == 0) return;
+    if (formaGlobal >= 0 && sprite_carregar_forma(formaGlobal, &spriteGrande)) {
+        spriteGrandeEhBase = 0;
+        return;
+    }
+    sprite_carregar(dex, &spriteGrande);
 }
 
 static void desenharEmblema(u8 tipo, float cx, float cy, float raio) {
@@ -561,7 +576,7 @@ static void desenharListaTopo(void) {
     desenharTextoCentro(buf, 80.0f, 148.0f, 0.48f, COL_CYAN);
     desenharTextoCentroFit(v.nome, 80.0f, 163.0f, 132.0f, 0.66f, COL_WHITE);
     pilulasTiposCentro(80.0f, 186.0f, v.tipo1, v.tipo2);
-    if (formaIdx > 0) {
+    if (formaIdx > 0 && spriteGrandeEhBase) {
         desenharTextoCentro("(sprite da especie base)", 80.0f, 203.0f, 0.34f, COL_GRAY);
     }
     /* Painel direito: dados + formas disponiveis + status. */
@@ -692,7 +707,7 @@ static void desenharPaginaTopo(void) {
         snprintf(buf, sizeof(buf), "Forma: %s", rot);
     }
     desenharTextoCentroFit(buf, 76.0f, 154.0f, 124.0f, 0.48f, COL_CYAN);
-    if (formaIdx > 0) {
+    if (formaIdx > 0 && spriteGrandeEhBase) {
         desenharTextoCentro("(sprite da especie base)", 76.0f, 170.0f, 0.36f, COL_GRAY);
     }
     desenharTextoCentro("X: trocar forma", 76.0f, 186.0f, 0.44f, COL_GRAY);

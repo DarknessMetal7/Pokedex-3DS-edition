@@ -245,6 +245,17 @@ int sprite_carregar(u16 dex, Sprite *sp) {
     return carregar_dex(dex, sp, 0);
 }
 
+int sprite_carregar_forma(int formaGlobal, Sprite *sp) {
+    char path[128];
+    if (sp == NULL || formaGlobal < 0) return 0;
+    memset(sp, 0, sizeof(*sp));
+    snprintf(path, sizeof(path), SPRITE_DIR "/formas/%03d.png", formaGlobal);
+    if (tentar_carregar(path, sp, 0)) return 1;
+    snprintf(path, sizeof(path), SPRITE_ROMFS_DIR "/formas/%03d.png", formaGlobal);
+    if (tentar_carregar(path, sp, 0)) return 1;
+    return 0;
+}
+
 int sprite_carregar_reduzido(u16 dex, Sprite *sp, int maxDim) {
     return carregar_dex(dex, sp, maxDim);
 }

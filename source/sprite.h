@@ -39,6 +39,14 @@ typedef struct {
  * (ex.: Rotom-Wash mostra o Rotom) — a tela avisa isso. */
 int sprite_carregar(u16 dex, Sprite *sp);
 
+/* Sprite da FORMA (indice global em POKE_FORMAS, 0..296):
+ * romfs:/sprites/formas/%03d.png (96x96, mesmo padrao/bswap32),
+ * com sobrescrita opcional no SD em
+ * sdmc:/3ds/Pokedex3DS/sprites/formas/%03d.png.
+ * Retorna 0 se a forma ainda nao tem sprite embutido — quem chama
+ * cai para o sprite da especie base e avisa na tela. */
+int sprite_carregar_forma(int formaGlobal, Sprite *sp);
+
 /* Igual a sprite_carregar(), mas pre-reduz a imagem para caber em
  * maxDim x maxDim (media de area com peso do alfa) antes de subir
  * para a GPU. E o caminho da grade 6x5 (maxDim = 48): a celula
