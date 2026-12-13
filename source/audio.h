@@ -8,9 +8,10 @@
  * para o Old 3DS; convertido de ~/workspace/sons/
  * pokedex-musica-fundo.wav, que era 44100 Hz).
  *
- * Sem thread: dois buffers de 8192 amostras (~371 ms cada) sao
- * reenchidos no laco principal (bgm_update), que roda a cada
- * frame — folga de sobra. Se qualquer coisa falhar (sem romfs,
+ * Thread dedicada reenche 4 buffers de 8192 amostras (~371 ms
+ * cada, ~1,5 s na fila), independente da UI (que so desenha
+ * quando algo muda). bgm_update() e so reserva se a thread nao
+ * criar. O laco principal tambem cede CPU (svcSleepThread). Se qualquer coisa falhar (sem romfs,
  * arquivo ausente/corrompido, NDSP indisponivel), o app continua
  * normal, em silencio, sem erro na tela.
  *

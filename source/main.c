@@ -1688,6 +1688,7 @@ int main(int argc, char **argv) {
             }
             if (acted) drawUI();
             gspWaitForVBlank();
+            svcSleepThread(2 * 1000 * 1000LL); /* cede CPU p/ NDSP/BGM */
             continue;
         }
         if (modo == M_LISTA && needConfirmExit) {
@@ -1703,6 +1704,7 @@ int main(int argc, char **argv) {
             }
             if (acted) drawUI();
             gspWaitForVBlank();
+            svcSleepThread(2 * 1000 * 1000LL); /* cede CPU p/ NDSP/BGM */
             continue;
         }
         if ((kDown & KEY_TOUCH) != 0) {
@@ -1842,6 +1844,11 @@ int main(int argc, char **argv) {
         }
         if (acted) drawUI();
         gspWaitForVBlank();
+        /* Sem desenho novo o gspWaitForVBlank retorna na hora e o
+         * laco giraria sem ceder CPU (prioridade 16), sufocando a
+         * thread do NDSP: BGM so tocava ao apertar botao (teste
+         * real 2026-12-12). 2 ms por volta nao atrasa o input. */
+        svcSleepThread(2 * 1000 * 1000LL);
     }
     for (int i = 0; i < GRADE_MAX_SPRITES; i++) sprite_liberar(&gradeSprites[i]);
     sprite_liberar(&spriteGrande);

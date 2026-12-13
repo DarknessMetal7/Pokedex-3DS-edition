@@ -16,7 +16,9 @@
 /* Configuracao.                                                       */
 /* ------------------------------------------------------------------ */
 #define BGM_CHN 0
-#define BGM_NBUF 2              /* double buffering: 1 tocando + 1 na fila */
+#define BGM_NBUF 4              /* 1 tocando + 3 na fila: ~1,5 s de folga */
+#define BGM_THREAD_STACK 16384  /* so fread: pilha pequena basta */
+#define BGM_THREAD_PRIO 0x18    /* maior prioridade de usuario */
 #define BGM_BUF_SAMPLES 8192    /* ~371 ms a 22050 Hz por buffer */
 #define BGM_TAXA 22050.0f
 #define BGM_VOLUME 0.6f         /* arquivo e alto (pico 0 dB): BGM de fundo */
@@ -30,8 +32,10 @@ static long g_dados_inicio = 0; /* offset do chunk "data" no WAV */
 static long g_dados_bytes = 0;  /* tamanho do chunk "data" */
 static long g_restante = 0;     /* bytes ate o fim do chunk "data" */
 static ndspWaveBuf g_wave[BGM_NBUF];
-static void *g_bufmem[BGM_NBUF] = {NULL, NULL};
+static void *g_bufmem[BGM_NBUF];
 static int g_ativo = 0;
+static Thread g_thread = 0;
+static volatile int g_parar = 0;
 
 static u32 ler_u32le(const unsigned char *p) {
     return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24);
@@ -148,6 +152,24 @@ static int dsp_disponivel(void) {
     return 1;
 }
 
+/* Thread de BGM: reenche os buffers terminados fora do laco da UI.
+ * Motivo (teste real 2026-12-12): a UI so desenha quando algo muda;
+ * sem desenhar, gspWaitForVBlank retorna na hora e o laco principal
+ * (prioridade 16 no RSF) gira sem ceder CPU, sufocando a thread
+ * interna do NDSP — a musica so avancava ao apertar botao (desenho
+ * sincronizado cedia CPU) e travava. A thread + o svcSleepThread
+ * no laco principal resolvem os dois lados. */
+static void bgm_thread(void *arg) {
+    int i;
+    (void)arg;
+    while (!g_parar) {
+        for (i = 0; i < BGM_NBUF; i++) {
+            if (g_wave[i].status == NDSP_WBUF_DONE) bgm_encher(i);
+        }
+        svcSleepThread(10 * 1000 * 1000LL); /* 10 ms */
+    }
+}
+
 void bgm_init(void) {
     int i;
     float mix[12] = {BGM_VOLUME, BGM_VOLUME, 0.0f, 0.0f, 0.0f, 0.0f,
@@ -182,11 +204,15 @@ void bgm_init(void) {
     }
     g_ativo = 1;
     for (i = 0; i < BGM_NBUF; i++) bgm_encher(i);
+    g_parar = 0;
+    g_thread = threadCreate(bgm_thread, NULL, BGM_THREAD_STACK,
+                            BGM_THREAD_PRIO, 0, false);
+    /* Sem thread (falha rara): bgm_update() reenche no laco da UI. */
 }
 
 void bgm_update(void) {
     int i;
-    if (!g_ativo) return;
+    if (!g_ativo || g_thread) return; /* thread cuida do refill */
     for (i = 0; i < BGM_NBUF; i++) {
         if (g_wave[i].status == NDSP_WBUF_DONE) bgm_encher(i);
     }
@@ -198,6 +224,12 @@ void bgm_exit(void) {
         return;
     }
     g_ativo = 0;
+    g_parar = 1;
+    if (g_thread) {
+        threadJoin(g_thread, 5LL * 1000 * 1000 * 1000);
+        threadFree(g_thread);
+        g_thread = 0;
+    }
     ndspChnWaveBufClear(BGM_CHN);
     ndspExit();
     bgm_limpar();
