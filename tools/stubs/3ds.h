@@ -103,11 +103,22 @@ void threadFree(Thread thread);
 void svcSleepThread(s64 ns);
 void* linearAlloc(size_t size);
 void linearFree(void* mem);
+/* Cache do DSP (libctru, <3ds/services/dsp.h>): usado por
+ * source/audio.c apos encher cada buffer do NDSP. */
+void DSP_FlushDataCache(const void* addr, u32 size);
+void linearFree(void* mem);
 void C3D_Init(size_t cmdBufSize);
 void C3D_Fini(void);
 void C3D_FrameBegin(int flags);
 void C3D_FrameEnd(u32 flags);
+void C3D_FrameSync(void);
+void C3D_RenderTargetDelete(C3D_RenderTarget *target);
 int C3D_TexInit(C3D_Tex *tex, u16 width, u16 height, int fmt);
 void C3D_TexSetFilter(C3D_Tex *tex, int magFilter, int minFilter);
 void C3D_TexDelete(C3D_Tex *tex);
 void C3D_TexFlush(C3D_Tex *tex);
+
+/* NDSP: na libctru real o <3ds.h> ja inclui estes headers;
+ * o stub faz igual p/ source/logo_som.c. */
+#include <3ds/ndsp/ndsp.h>
+#include <3ds/ndsp/channel.h>

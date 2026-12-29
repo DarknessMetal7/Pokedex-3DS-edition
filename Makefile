@@ -33,7 +33,7 @@ GFXBUILD := $(BUILD)
 INCLUDES := include
 
 APP_TITLE := Pokedex 3DS edition
-APP_DESCRIPTION := Pokedex Nacional completa para 3DS
+APP_DESCRIPTION := Pokedex Nacional completa para 3DS v1.1.0
 APP_AUTHOR := DarknessMetal7
 ICON := icon.png
 

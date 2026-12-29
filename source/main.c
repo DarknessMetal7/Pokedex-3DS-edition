@@ -7,6 +7,8 @@
 #include "data.h"
 #include "sprite.h" /* sprites embutidos no romfs (source/sprite.c) */
 #include "audio.h"  /* musica de fundo em loop via NDSP (source/audio.c) */
+#include "logo_som.h"
+#include "logo_efeito.h" /* fade/zoom/brilho da logo */ /* riff oficial da logo Team Darkness Metal */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -54,6 +56,11 @@
  * 64x64 = 16 KB cada, ~480 KB) + sprite grande separado (96px,
  * 64 KB). Nada e decodificado a cada movimento: so quando a
  * pagina/filtro muda (grade) ou o selecionado muda (grande). */
+
+/* Versao visivel (cabecalho da lista + tela da logo) e do .cia
+ * (makerom -major/-minor/-micro no build.yml): manter iguais. */
+#define APP_VERSAO "1.1.0"
+#define LOGO_TEAM_QUADROS 144 /* 2,4 s a 60 fps, pulavel */
 
 #define COL_RED     C2D_Color32(255, 82, 82, 255)
 #define COL_GREEN   C2D_Color32(82, 230, 142, 255)
@@ -307,7 +314,12 @@ static C3D_RenderTarget *botTarget = NULL;
 static C2D_SpriteSheet sheet = NULL;
 static C2D_Image imgTop;
 static C2D_Image imgBot;
+/* Logo Team Darkness Metal (2026-12-29): 3a imagem do atlas
+ * gfx/sprites.t3s, AO FIM da lista para nao deslocar os indices
+ * dos fundos (0 = top, 1 = bottom, 2 = logo 400x240). */
+static C2D_Image imgLogoTeam;
 static int bgOk = 0;
+static int logoTeamOk = 0;
 static C2D_TextBuf textBuf = NULL;
 /* Profundidades da UI: no citro2d, z maior fica na frente e a ordem
  * das chamadas nao corrige. Texto normal (0.75) fica acima de sprite
@@ -559,7 +571,7 @@ static void desenharListaTopo(void) {
     } else {
         snprintf(sub, sizeof(sub), "Nacional 1-1025");
     }
-    cabecalho(400.0f, "Pokedex 3DS Edition", sub);
+    cabecalho(400.0f, "Pokedex 3DS Edition v" APP_VERSAO, sub);
     if (!vistaAtual(&v)) {
         painel(10.0f, 44.0f, 380.0f, 164.0f, COL_PANEL, COL_PURPLE);
         desenharTextoCentro("Nenhum Pokemon encontrado.", 200.0f, 96.0f, 0.6f, COL_YELLOW);
@@ -1292,6 +1304,62 @@ static void drawUI(void) {
     C3D_FrameEnd(0);
 }
 
+/* --- Logo Team Darkness Metal (abertura, 2026-12-29) ---
+ * Primeira tela do app, antes da UI e da BGM (igual aos outros
+ * projetos): logo aprovada em tela cheia na tela de cima por
+ * ~144 quadros (2,4 s), com fade de entrada/saida; qualquer
+ * botao/toque pula (os primeiros quadros ignoram o botao que
+ * abriu o app). A tecla que pula e consumida aqui (hidScanInput
+ * proprio), entao nao vaza para a UI. Se a logo nao carregou
+ * (atlas sem a 3a imagem), retorna 1 na hora e o app abre
+ * normal: falha da logo nunca impede o uso. Retorna 0 so se o
+ * HOME fechou o app durante a logo (aptMainLoop falso): quem
+ * chama vai direto para a limpeza de saida, sem iniciar BGM/UI
+ * (bgm_exit e guardado por g_ativo, entao a limpeza e segura). */
+static int mostrarLogoTeam(void) {
+    int quadro;
+    if (!logoTeamOk || imgLogoTeam.subtex == NULL ||
+        imgLogoTeam.subtex->width <= 0.0f ||
+        imgLogoTeam.subtex->height <= 0.0f) return 1;
+    logo_som_tocar(); /* riff junto da logo, antes da UI/BGM */
+    for (quadro = 0; quadro < LOGO_TEAM_QUADROS; quadro++) {
+        int alfa = 0;
+        if (!aptMainLoop()) { logo_som_parar(); return 0; } /* HOME */
+        hidScanInput();
+        if (quadro >= 6 && hidKeysDown() != 0) break; /* pular */
+        alfa = logo_efeito_alfa(quadro); /* fade-in/out suave */
+        C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+        C2D_TargetClear(topTarget, C2D_Color32(0, 0, 0, 255));
+        C2D_SceneBegin(topTarget);
+        {
+            float escala = logo_efeito_escala(quadro);
+            int brilho = logo_efeito_brilho(quadro);
+            C2D_DrawImageAt(imgLogoTeam, (400.0f - 400.0f * escala) / 2.0f,
+                            (240.0f - 240.0f * escala) / 2.0f, 0.1f, NULL,
+                            400.0f * escala / imgLogoTeam.subtex->width,
+                            240.0f * escala / imgLogoTeam.subtex->height);
+            if (brilho > 0)
+                C2D_DrawRectSolid(0.0f, 0.0f, 0.85f, 400.0f, 240.0f,
+                                  C2D_Color32(255, 255, 255, (u8)brilho));
+        }
+        if (alfa > 0)
+            C2D_DrawRectSolid(0.0f, 0.0f, 0.9f, 400.0f, 240.0f,
+                              C2D_Color32(0, 0, 0, (u8)alfa));
+        C2D_TargetClear(botTarget, C2D_Color32(0, 0, 0, 255));
+        C2D_SceneBegin(botTarget);
+        desenharTextoCentro("Pokedex 3DS Edition v" APP_VERSAO,
+                            160.0f, 104.0f, 0.55f, COL_WHITE);
+        desenharTextoCentro("Aperte qualquer botao para pular",
+                            160.0f, 132.0f, 0.42f, COL_GRAY);
+        if (alfa > 0)
+            C2D_DrawRectSolid(0.0f, 0.0f, 0.9f, 320.0f, 240.0f,
+                              C2D_Color32(0, 0, 0, (u8)alfa));
+        C3D_FrameEnd(0);
+    }
+    logo_som_parar(); /* pular/fim corta o riff antes da BGM */
+    return 1;
+}
+
 /* --- Acoes --- */
 static int sair = 0;
 
@@ -1616,15 +1684,25 @@ int main(int argc, char **argv) {
     botTarget = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
     textBuf = C2D_TextBufNew(4096);
     sheet = C2D_SpriteSheetLoadFromMem(sprites_t3x, sprites_t3x_size);
-    if (sheet != NULL) {
+    if (sheet != NULL && C2D_SpriteSheetCount(sheet) >= 2) {
         imgTop = C2D_SpriteSheetGetImage(sheet, 0);
         imgBot = C2D_SpriteSheetGetImage(sheet, 1);
         bgOk = 1;
+        /* Logo ao fim do atlas (indice 2): se faltar, so a logo
+         * some; fundos e o resto do app seguem normais. */
+        if (C2D_SpriteSheetCount(sheet) >= 3) {
+            imgLogoTeam = C2D_SpriteSheetGetImage(sheet, 2);
+            logoTeamOk = (imgLogoTeam.subtex != NULL);
+        }
     }
     /* Romfs embutido (.3dsx/.cia): sprites em romfs:/sprites/.
      * Sem romfs, so a sobrescrita opcional do SD funciona e o
      * resto usa o emblema do tipo. */
     romfsOk = (romfsInit() == 0);
+    /* Logo Team Darkness Metal antes da UI e da BGM. Se o HOME
+     * fechar durante a logo, vai direto para a limpeza (a BGM
+     * nem iniciou; bgm_exit guardado nao faz nada). */
+    if (!mostrarLogoTeam()) goto saida;
     /* Musica de fundo em loop desde a tela principal (continua
      * nas outras telas). Se falhar, segue em silencio. */
     if (romfsOk) bgm_init();
@@ -1850,13 +1928,22 @@ int main(int argc, char **argv) {
          * real 2026-12-12). 2 ms por volta nao atrasa o input. */
         svcSleepThread(2 * 1000 * 1000LL);
     }
+saida:
+    /* Saida sem crash (2026-12-22, mesmo defeito do Editor):
+     * sincronizar a GPU antes de apagar textura/target. Vale
+     * tambem para o HOME durante a logo (goto acima): sprites
+     * vazios liberam sem efeito, sheet/textBuf existem, BGM nao
+     * iniciada nao faz nada e romfs so desmonta se montou. */
+    C3D_FrameSync();
     for (int i = 0; i < GRADE_MAX_SPRITES; i++) sprite_liberar(&gradeSprites[i]);
     sprite_liberar(&spriteGrande);
     if (sheet != NULL) C2D_SpriteSheetFree(sheet);
     if (textBuf != NULL) C2D_TextBufDelete(textBuf);
     bgm_exit(); /* antes do romfsExit: o BGM le romfs:/bgm.wav */
-    romfsExit();
+    if (romfsOk) romfsExit();
     C2D_Fini();
+    if (topTarget != NULL) { C3D_RenderTargetDelete(topTarget); topTarget = NULL; }
+    if (botTarget != NULL) { C3D_RenderTargetDelete(botTarget); botTarget = NULL; }
     C3D_Fini();
     gfxExit();
     return 0;

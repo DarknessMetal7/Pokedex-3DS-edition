@@ -1,10 +1,47 @@
 # Pokédex 3DS edition
 
 Pokédex Nacional completa para Nintendo 3DS, por **DarknessMetal7**.
+
+> **Som da logo (2026-12-29):** a logo Team Darkness Metal entra com fade-in suave, zoom sutil centrado sem cortar, leve pulso de brilho e fade-out; junto dela toca o riff de guitarra metal oficial aprovado pelo Guigo, embutido em 22050 Hz e volume seguro; pular a logo corta o som, a BGM só começa depois e falha de áudio nunca impede o app de abrir. No teste em aparelho, confira efeito e som na logo, corte ao pular/HOME e BGM sem sobreposição.
 Quarto homebrew do projeto (os outros: Tomodachi Life Save Editor,
 Pokémon Save Editor e Pokémon Comparator).
 
 ![Banner](banner.png)
+
+## Versão 1.1.0 (2026-12-29) — logo Team Darkness Metal
+
+- **Logo da desenvolvedora na abertura**: a logo aprovada da
+  **Team Darkness Metal** (`gfx/logo_team.png`, 400×240) aparece em
+  tela cheia na tela de cima por ~2,4 s (144 quadros), **antes da
+  interface e da música de fundo**, igual aos outros projetos.
+  **Qualquer botão ou toque pula.** Se a logo não carregar, o app
+  abre normal — ela nunca impede o uso. Fechar pelo **HOME**
+  durante a logo sai limpo, sem iniciar a música.
+- A logo é a **3ª imagem do atlas** `gfx/sprites.t3s` (ao fim da
+  lista, sem deslocar os fundos: 0 = cima, 1 = baixo, 2 = logo).
+- **Correção do crash ao sair** (2026-12-22, mesmo defeito do
+  Pokémon Save Editor): GPU sincronizada antes de apagar
+  texturas/targets, `textBuf` apagado antes do `romfsExit`, BGM
+  desligada antes de desmontar o romfs (e só desmonta se montou) e
+  targets apagados entre `C2D_Fini` e `C3D_Fini`. A correção já
+  estava no código local; esta versão é a que a leva para teste.
+  **Ainda falta o teste no 3DS real** — não é "pronto" antes disso.
+- Versão visível no cabeçalho da lista e na tela da logo
+  (**v1.1.0**), na descrição do `.smdh` e no `.cia`
+  (makerom 1.1.0).
+
+### Como testar esta versão
+
+1. **Desinstale a versão antiga e instale a nova** (`.cia` pelo
+   FBI) — **nunca instale por cima**. Para o `.3dsx`, substitua o
+   `.3dsx` + `.smdh` na pasta `3ds/` do SD.
+2. Abra e confira a **logo Team Darkness Metal**; aperte um botão
+   para pular e confira que a tecla não vaza para a interface
+   (ex.: pular com START não abre o menu).
+3. Teste a saída nos dois formatos (`.cia` e `.3dsx`): **B de novo**
+   na lista (confirmação de saída), o **START** (menu) depois da
+   logo e **fechar pelo HOME** — inclusive durante a logo. Não
+   pode crashar em nenhum deles.
 
 ## O que o app faz
 
@@ -195,7 +232,8 @@ citro2d/citro3d instalados e rodar `make` na raiz do projeto.
 | `banner.wav` (~2,8 s) | Som do banner no menu do 3DS ("ten ten tem plain", criado por nós e aprovado pelo Guigo em 2026-12-11; 22050 Hz, mono, 16 bits) |
 | `top.png` (400x240) | Fundo da tela de cima |
 | `bottom.png` (320x240) | Fundo da tela de baixo |
-| `gfx/sprites.t3s` | Lista dos fundos para o tex3ds |
+| `gfx/sprites.t3s` | Lista do atlas para o tex3ds (fundos + logo ao fim) |
+| `gfx/logo_team.png` (400x240) | Logo Team Darkness Metal da abertura (índice 2 do atlas) |
 
 ## Limitações conhecidas
 

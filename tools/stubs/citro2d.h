@@ -43,6 +43,7 @@ void C2D_TextGetDimensions(const C2D_Text *text, float scaleX, float scaleY, flo
 C2D_SpriteSheet C2D_SpriteSheetLoadFromMem(const void *mem, size_t size);
 C2D_SpriteSheet C2D_SpriteSheetLoad(const char *path); /* sprites do SD (source/main.c) */
 void C2D_SpriteSheetFree(C2D_SpriteSheet sheet);
+size_t C2D_SpriteSheetCount(C2D_SpriteSheet sheet); /* logo ao fim do atlas (main.c) */
 C2D_Image C2D_SpriteSheetGetImage(C2D_SpriteSheet sheet, size_t index);
 void C2D_DrawImageAt(C2D_Image img, float x, float y, float z, const void *params, float scaleX, float scaleY);
 void C2D_DrawRectSolid(float x, float y, float z, float w, float h, u32 color);

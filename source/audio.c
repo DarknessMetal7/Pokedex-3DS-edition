@@ -163,6 +163,7 @@ void bgm_update(void) {
 void bgm_exit(void) {
     if (!g_ativo) return;
     g_ativo = 0;
+    ndspChnSetPaused(BGM_CHN, true);
     ndspChnWaveBufClear(BGM_CHN);
     ndspExit();
     if (g_pcm != NULL) {
