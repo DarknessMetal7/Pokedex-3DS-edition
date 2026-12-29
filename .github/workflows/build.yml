@@ -46,6 +46,17 @@ jobs:
           test -f romfs/bgm.wav
           ls -lh romfs/bgm.wav
 
+      # Logo Team Darkness Metal (2026-12-29): gfx/logo_team.png
+      # (400x240) e a 3a imagem de gfx/sprites.t3s (ao fim, sem
+      # deslocar top/bottom). Se faltar, o build falha de
+      # proposito para a logo nao sumir em silencio.
+      - name: Conferir logo Team Darkness Metal
+        run: |
+          set -e
+          test -f gfx/logo_team.png
+          test "$(tail -n 1 gfx/sprites.t3s)" = "logo_team.png"
+          ls -lh gfx/logo_team.png
+
       - name: Build 3DSX e SMDH
         run: make
 
@@ -87,7 +98,7 @@ jobs:
           test -s banner.wav
           md5sum banner.wav
           bannertool makebanner -i "$BANNER" -a banner.wav -o build/banner.bnr
-          bannertool makesmdh -s "Pokedex 3DS edition" -l "Pokedex 3DS edition" -p "DarknessMetal7" -i "$ICON" -o build/icon.icn
+          bannertool makesmdh -s "Pokedex 3DS edition" -l "Pokedex 3DS edition v1.1.0" -p "DarknessMetal7" -i "$ICON" -o build/icon.icn
           test -f build/banner.bnr
           test -f build/icon.icn
           # Sprites embutidos (romfs): o .cia TAMBEM precisa do romfs
@@ -104,7 +115,7 @@ jobs:
           test -n "$ELF"
           test -f "$ELF"
           echo "ELF=$ELF"
-          makerom -f cia -o Pokedex3DSEdition.cia -DAPP_ENCRYPTED=false -rsf PokedexReal.rsf -target t -exefslogo -elf "$ELF" -icon build/icon.icn -banner build/banner.bnr -major 1 -minor 0 -micro 0
+          makerom -f cia -o Pokedex3DSEdition.cia -DAPP_ENCRYPTED=false -rsf PokedexReal.rsf -target t -exefslogo -elf "$ELF" -icon build/icon.icn -banner build/banner.bnr -major 1 -minor 1 -micro 0
           ls -lh *.cia *.3dsx *.smdh
 
       - name: Upload artefato
