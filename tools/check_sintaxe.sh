@@ -37,7 +37,7 @@ assert '#define APP_VERSAO "1.1.0"' in main
 assert "v1.1.0" in open("Makefile").read()
 assert "-major 1 -minor 1 -micro 0" in open(".github/workflows/build.yml").read()
 assert "Versão 1.1.0" in open("README.md").read()
-print("OK: logo indice 2/144 quadros/pulavel/HOME, saida ordenada, versao 1.1.0")
+print("OK: logo indice 2/144 quadros/nao pulavel/HOME, saida ordenada, versao 1.1.0")
 PYEOF
 echo "== sprites embutidos (romfs) =="
 python3 tools/check_sprites.py
@@ -55,3 +55,14 @@ assert '0.958f' in efeito and 'escala > 1.0f ? 1.0f' in efeito
 print('  ok som/efeito da logo: riff, fade/zoom/brilho, parar antes da BGM')
 "
 echo "OK"
+
+# Intro desenvolvedora (2026-12-30): etapa "Team Darkness Metal
+# Apresenta" (90 quadros) antes da logo com riff; intro inteira
+# NAO pulavel (botao/toque consumido), HOME via aptMainLoop.
+python3 -c "
+main=open('source/main.c').read(); efeito=open('source/logo_efeito.h').read()
+assert 'LOGO_APRESENTA_QUADROS 90' in efeito and 'logo_apresenta_alfa' in main
+assert main.index('\"Apresenta\"') < main.index('logo_som_tocar();')
+assert 'hidKeysDown() != 0) break' not in main and 'para pular' not in main
+print('  ok intro: Apresenta 90q + logo 144q nao pulavel, riff depois do texto')
+"

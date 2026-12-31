@@ -60,7 +60,7 @@
 /* Versao visivel (cabecalho da lista + tela da logo) e do .cia
  * (makerom -major/-minor/-micro no build.yml): manter iguais. */
 #define APP_VERSAO "1.1.0"
-#define LOGO_TEAM_QUADROS 144 /* 2,4 s a 60 fps, pulavel */
+#define LOGO_TEAM_QUADROS 144 /* 2,4 s a 60 fps, nao pulavel */
 
 #define COL_RED     C2D_Color32(255, 82, 82, 255)
 #define COL_GREEN   C2D_Color32(82, 230, 142, 255)
@@ -1307,9 +1307,9 @@ static void drawUI(void) {
 /* --- Logo Team Darkness Metal (abertura, 2026-12-29) ---
  * Primeira tela do app, antes da UI e da BGM (igual aos outros
  * projetos): logo aprovada em tela cheia na tela de cima por
- * ~144 quadros (2,4 s), com fade de entrada/saida; qualquer
- * botao/toque pula (os primeiros quadros ignoram o botao que
- * abriu o app). A tecla que pula e consumida aqui (hidScanInput
+ * ~144 quadros (2,4 s), com fade de entrada/saida; botao/toque
+ * nao pula (os primeiros quadros ignoram o botao que
+ * abriu o app). Botao/toque e consumido aqui (hidScanInput
  * proprio), entao nao vaza para a UI. Se a logo nao carregou
  * (atlas sem a 3a imagem), retorna 1 na hora e o app abre
  * normal: falha da logo nunca impede o uso. Retorna 0 so se o
@@ -1318,6 +1318,34 @@ static void drawUI(void) {
  * (bgm_exit e guardado por g_ativo, entao a limpeza e segura). */
 static int mostrarLogoTeam(void) {
     int quadro;
+    /* Etapa 1 da intro da desenvolvedora (2026-12-30): texto
+     * "Team Darkness Metal Apresenta" por 90 quadros (1,5 s),
+     * fade de entrada/saida, fundo preto (sem branco), ANTES
+     * da logo com o riff (etapa 2, logo abaixo). NAO pulavel:
+     * botao/toque e consumido e ignorado (nao vaza pra UI);
+     * so o HOME do sistema fecha: aptMainLoop falso devolve o
+     * retorno de saida e o main vai pra limpeza, sem UI/BGM. */
+    if (topTarget != NULL && botTarget != NULL) {
+        int qa;
+        for (qa = 0; qa < LOGO_APRESENTA_QUADROS; qa++) {
+            int alfa;
+            if (!aptMainLoop()) return 0; /* HOME */
+            hidScanInput();
+            (void)hidKeysDown(); /* consome: nao pula */
+            alfa = logo_apresenta_alfa(qa);
+            C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+            C2D_TargetClear(topTarget, C2D_Color32(0, 0, 0, 255));
+            C2D_SceneBegin(topTarget);
+            desenharTextoCentroFit("Team Darkness Metal", 200.0f, 96.0f, 380.0f, 0.70f, COL_WHITE);
+            desenharTextoCentro("Apresenta", 200.0f, 132.0f, 0.52f, COL_PURPLE);
+            if (alfa > 0)
+                C2D_DrawRectSolid(0.0f, 0.0f, 0.99f, 400.0f, 240.0f,
+                                  C2D_Color32(0, 0, 0, (u8)alfa));
+            C2D_TargetClear(botTarget, C2D_Color32(0, 0, 0, 255));
+            C2D_SceneBegin(botTarget);
+            C3D_FrameEnd(0);
+        }
+    }
     if (!logoTeamOk || imgLogoTeam.subtex == NULL ||
         imgLogoTeam.subtex->width <= 0.0f ||
         imgLogoTeam.subtex->height <= 0.0f) return 1;
@@ -1326,7 +1354,7 @@ static int mostrarLogoTeam(void) {
         int alfa = 0;
         if (!aptMainLoop()) { logo_som_parar(); return 0; } /* HOME */
         hidScanInput();
-        if (quadro >= 6 && hidKeysDown() != 0) break; /* pular */
+        (void)hidKeysDown(); /* nao pulavel: consome o botao */
         alfa = logo_efeito_alfa(quadro); /* fade-in/out suave */
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         C2D_TargetClear(topTarget, C2D_Color32(0, 0, 0, 255));
@@ -1349,14 +1377,12 @@ static int mostrarLogoTeam(void) {
         C2D_SceneBegin(botTarget);
         desenharTextoCentro("Pokedex 3DS Edition v" APP_VERSAO,
                             160.0f, 104.0f, 0.55f, COL_WHITE);
-        desenharTextoCentro("Aperte qualquer botao para pular",
-                            160.0f, 132.0f, 0.42f, COL_GRAY);
         if (alfa > 0)
             C2D_DrawRectSolid(0.0f, 0.0f, 0.9f, 320.0f, 240.0f,
                               C2D_Color32(0, 0, 0, (u8)alfa));
         C3D_FrameEnd(0);
     }
-    logo_som_parar(); /* pular/fim corta o riff antes da BGM */
+    logo_som_parar(); /* fim/HOME corta o riff antes da BGM */
     return 1;
 }
 
